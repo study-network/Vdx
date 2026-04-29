@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>VidyaX Player</title>
+<script src="https://cdn.jsdelivr.net/npm/shaka-player@4.11.2/dist/shaka-player.compiled.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+#video-container { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; position: relative; }
+video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+#loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-family: sans-serif; font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.spinner { width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#error-msg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #f87171; font-family: sans-serif; font-size: 14px; text-align: center; padding: 20px; display: none; max-width: 90%; word-break: break-word; }
+</style>
+</head>
+<body>
+<div id="video-container">
+  <video id="video" autoplay playsinline></video>
+  <div id="loading"><div class="spinner"></div><span>Loading video...</span></div>
+  <div id="error-msg"></div>
+</div>
+<script>
+const video = document.getElementById('video');
+const loadingEl = document.getElementById('loading');
+const errorEl = document.getElementById('error-msg');
+
+// Called from Flutter after page loads with params
+window.startPlayer = async function(videoUrl, kid, key) {
+  try {
+    if (!videoUrl) { showError('No video URL'); return; }
+
+    shaka.polyfill.installAll();
+    if (!shaka.Player.isBrowserSupported()) { showError('Browser not supported'); return; }
+
+    const player = new shaka.Player();
+    await player.attach(video);
+
+    player.addEventListener('error', (e) => {
+      const code = e.detail.code || 'unknown';
+      showError('Playback error: ' + code);
+      notifyFlutter('error', 'Playback error: ' + code);
+    });
+
+    if (kid && key) {
+      player.configure({ drm: { clearKeys: { [kid]: key } } });
+    }
+
+    player.configure({
+      streaming: { bufferingGoal: 30, rebufferingGoal: 2, bufferBehind: 30,
+        retryParameters: { maxAttempts: 5, baseDelay: 1000, backoffFactor: 2 }
+      },
+      manifest: { retryParameters: { maxAttempts: 5, baseDelay: 1000, backoffFactor: 2 } }
+    });
+
+    // Try primary URL
+    const isHls = videoUrl.includes('.m3u8');
+    try {
+      await player.load(videoUrl);
+      loadingEl.style.display = 'none';
+    } catch (e1) {
+      // Fallback: swap format
+      const fallback = isHls ? videoUrl.replace('master.m3u8','master.mpd') : videoUrl.replace('master.mpd','master.m3u8');
+      try {
+        await player.load(fallback);
+        loadingEl.style.display = 'none';
+      } catch (e2) {
+        showError('Could not load video');
+        return;
+      }
+    }
+
+    notifyFlutter('ready', video.duration || 0);
+
+    video.addEventListener('timeupdate', () => {
+      if (window.FlutterChannel) {
+        window.FlutterChannel.postMessage(JSON.stringify({ event:'timeupdate', position:video.currentTime, duration:video.duration||0, playing:!video.paused }));
+      }
+    });
+    video.addEventListener('play', () => notifyFlutter('playing', true));
+    video.addEventListener('pause', () => notifyFlutter('playing', false));
+    video.addEventListener('ended', () => notifyFlutter('ended', true));
+    video.addEventListener('waiting', () => notifyFlutter('buffering', true));
+    video.addEventListener('canplay', () => notifyFlutter('buffering', false));
+  } catch (err) {
+    showError(err.message || 'Failed to load video');
+  }
+};
+
+function notifyFlutter(key, value) {
+  if (window.FlutterChannel) {
+    window.FlutterChannel.postMessage(JSON.stringify({ event: key, value: value }));
+  }
+}
+function showError(msg) {
+  loadingEl.style.display = 'none';
+  errorEl.style.display = 'block';
+  errorEl.textContent = msg;
+}
+window.playerCommand = function(cmd, val) {
+  switch(cmd) {
+    case 'play': video.play(); break;
+    case 'pause': video.pause(); break;
+    case 'seek': video.currentTime = parseFloat(val); break;
+    case 'speed': video.playbackRate = parseFloat(val); break;
+    case 'togglePlay': video.paused ? video.play() : video.pause(); break;
+  }
+};
+</script>
+</body>
+</html>
