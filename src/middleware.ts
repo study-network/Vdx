@@ -1,0 +1,88 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+
+// Routes that don't require admin auth
+const PUBLIC_ROUTES = ['/login', '/api/'];
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // API routes: add security headers only (auth handled per-route by securedHandler)
+  if (pathname.startsWith('/api/')) {
+    const response = NextResponse.next();
+    // Security headers
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    response.headers.set('X-Frame-Options', 'DENY');
+    response.headers.set('X-XSS-Protection', '1; mode=block');
+    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    // CORS — allow from app and admin panel origins
+    const origin = request.headers.get('origin') || '';
+    const allowedOrigins = [
+      process.env.NEXT_PUBLIC_APP_URL || '',
+      'http://localhost:3000',
+      'http://localhost:8080',
+    ].filter(Boolean);
+
+    if (allowedOrigins.includes(origin) || !origin) {
+      response.headers.set('Access-Control-Allow-Origin', origin || '*');
+      response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, x-api-key, Authorization');
+    }
+
+    return response;
+  }
+
+  // Skip auth for login page
+  if (pathname === '/login') {
+    return NextResponse.next();
+  }
+
+  // Admin panel pages: check Supabase auth cookie
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    // In dev without env vars, allow access
+    if (process.env.NODE_ENV === 'development') {
+      return NextResponse.next();
+    }
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  // Check for auth token in cookie
+  const authToken = request.cookies.get('sb-auth-token')?.value
+    || request.cookies.get(`sb-${supabaseUrl.split('//')[1]?.split('.')[0]}-auth-token`)?.value;
+
+  if (!authToken) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  // Verify the token with Supabase
+  try {
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const { data: { user }, error } = await supabase.auth.getUser(authToken);
+
+    if (error || !user) {
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
+
+    // Check if user's email is in the admin whitelist
+    const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase());
+    if (adminEmails.length > 0 && adminEmails[0] !== '' && !adminEmails.includes(user.email?.toLowerCase() || '')) {
+      return NextResponse.redirect(new URL('/login?error=unauthorized', request.url));
+    }
+  } catch {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    // Match all routes except static files
+    '/((?!_next/static|_next/image|favicon.ico).*)',
+  ],
+};

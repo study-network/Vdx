@@ -1,0 +1,30 @@
+import { NextResponse } from 'next/server';
+import { securedHandler, sanitizeParam } from '@/lib/api-auth';
+
+const UPSTREAM = 'https://apiserverpro.vercel.app/api/pw/attachments-url';
+
+export async function GET(request: Request) {
+    return securedHandler(request, async () => {
+        const { searchParams } = new URL(request.url);
+        const batchId = sanitizeParam(searchParams.get('BatchId') ?? searchParams.get('batchId'));
+        const subjectId = sanitizeParam(searchParams.get('SubjectId') ?? searchParams.get('subjectId'));
+        const contentId = sanitizeParam(searchParams.get('ContentId') ?? searchParams.get('contentId'));
+
+        if (!batchId || !subjectId || !contentId) {
+            return NextResponse.json(
+                { success: false, error: 'BatchId, SubjectId, and ContentId are required' },
+                { status: 400 }
+            );
+        }
+
+        const url = `${UPSTREAM}?BatchId=${encodeURIComponent(batchId)}&SubjectId=${encodeURIComponent(subjectId)}&ContentId=${encodeURIComponent(contentId)}`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+
+        if (!res.ok) {
+            return NextResponse.json({ success: false, error: `Upstream returned ${res.status}` }, { status: 502 });
+        }
+
+        const data = await res.json();
+        return NextResponse.json(data);
+    });
+}
