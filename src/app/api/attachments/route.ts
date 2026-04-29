@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
+import { autoDecrypt } from '@/lib/decrypt';
 
 const UPSTREAM = 'https://apiserverpro.vercel.app/api/pw/attachments-url';
 
@@ -24,7 +25,10 @@ export async function GET(request: Request) {
             return NextResponse.json({ success: false, error: `Upstream returned ${res.status}` }, { status: 502 });
         }
 
-        const data = await res.json();
+        let data = await res.json();
+        // Auto-decrypt if upstream returns encrypted data
+        data = await autoDecrypt(data);
+
         return NextResponse.json(data);
     });
 }

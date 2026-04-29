@@ -1,41 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
-import crypto from 'crypto';
-
-async function decryptData(encrypted: string) {
-    const keyString = process.env.ENCRYPTION_KEY;
-    if (!keyString) throw new Error('Encryption key not configured');
-
-    const [ivHex, cipherHex] = encrypted.split(":");
-    if (!ivHex || !cipherHex) throw new Error('Invalid encrypted data format');
-
-    const iv = new Uint8Array(Buffer.from(ivHex, "hex"));
-    const cipherBytes = new Uint8Array(Buffer.from(cipherHex, "hex"));
-
-    const keyBytes = new TextEncoder().encode(keyString.padEnd(32, "\0"));
-
-    const cryptoKey = await crypto.webcrypto.subtle.importKey(
-        "raw",
-        keyBytes,
-        { name: "AES-GCM" },
-        false,
-        ["decrypt"]
-    );
-
-    const decryptedBuffer = await crypto.webcrypto.subtle.decrypt(
-        { name: "AES-GCM", iv },
-        cryptoKey,
-        cipherBytes
-    );
-
-    const decodedString = Buffer.from(decryptedBuffer).toString("utf8");
-    try {
-        return JSON.parse(decodedString);
-    } catch {
-        return decodedString;
-    }
-}
+import { decryptData } from '@/lib/decrypt';
 
 export async function GET(request: Request) {
     return securedHandler(request, async () => {
