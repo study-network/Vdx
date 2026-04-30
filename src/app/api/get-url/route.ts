@@ -3,7 +3,7 @@ import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
 import { autoDecrypt } from '@/lib/decrypt';
 
-const UPSTREAM = 'https://apiserverpro.vercel.app/api/pw/get-url';
+const UPSTREAM = 'https://apiserverpro.vercel.app/api/pw/video';
 
 export async function GET(request: Request) {
     return securedHandler(request, async () => {
@@ -27,14 +27,13 @@ export async function GET(request: Request) {
         console.log(`[get-url] Upstream status: ${res.status}`);
 
         if (!res.ok) {
-            // Read the error body for debugging
             let errorBody = '';
             try { errorBody = await res.text(); } catch {}
             console.error(`[get-url] Upstream error: ${res.status} - ${errorBody}`);
             return NextResponse.json({ 
                 success: false, 
                 error: `Upstream returned ${res.status}`,
-                details: errorBody ? JSON.parse(errorBody) : null,
+                details: errorBody ? (() => { try { return JSON.parse(errorBody); } catch { return errorBody; } })() : null,
                 params: { batchId, childId, subjectId }
             }, { status: 502 });
         }
@@ -44,7 +43,28 @@ export async function GET(request: Request) {
         
         // Auto-decrypt if upstream returns encrypted data
         data = await autoDecrypt(data);
-        console.log(`[get-url] Decrypted response type:`, typeof data, Array.isArray(data) ? `array[${data.length}]` : '');
+        console.log(`[get-url] Decrypted data:`, JSON.stringify(data).substring(0, 300));
+
+        // Normalize: combine url + signedUrl if both present
+        // Upstream format: { success: true, data: { url: "...master.mpd", signedUrl: "?URLPrefix=..." } }
+        // Or: { success: true, data: [{ url: "...master.mpd", signedUrl: "?URLPrefix=..." }] }
+        const normalize = (item: any) => {
+            if (item && item.url && item.signedUrl) {
+                return { ...item, url: item.url + item.signedUrl };
+            }
+            return item;
+        };
+
+        if (data?.data && Array.isArray(data.data)) {
+            data.data = data.data.map(normalize);
+        } else if (data?.data && typeof data.data === 'object') {
+            data.data = normalize(data.data);
+        }
+
+        // Wrap in consistent success format if not already
+        if (data?.success === undefined) {
+            data = { success: true, data: data };
+        }
 
         return NextResponse.json(data);
     }, HEAVY_RATE_LIMIT);
