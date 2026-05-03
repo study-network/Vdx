@@ -13,13 +13,15 @@ import {
   Settings,
   ListFilter,
   Bell,
-  Rocket
+  Rocket,
+  Puzzle
 } from 'lucide-react';
 
 const navItems = [
   { name: 'Overview', path: '/', icon: LayoutDashboard },
   { name: 'Manage Books', path: '/books', icon: Library },
   { name: 'Manage Apps', path: '/apps', icon: Layers },
+  { name: 'Logic Modules', path: '/modules', icon: Puzzle },
   { name: 'Test Series', path: '/tests', icon: CheckSquare },
   { name: 'Top Achievers', path: '/achievers', icon: Trophy },
   { name: 'User Approvals', path: '/approvals', icon: UserCheck },

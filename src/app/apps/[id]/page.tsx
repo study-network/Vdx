@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Save, Send, Plus, Trash2, Smartphone, Users, LayoutTemplate, Link2, Bell, BookOpen, X, Loader2, Edit2, Info, BarChart3, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
+import { Puzzle } from 'lucide-react';
 
 const MATERIAL_ICONS = [
     { label: 'Video / Batches', value: 'video_library' },
@@ -36,6 +37,11 @@ export default function AppManageHub() {
     const [navConfig, setNavConfig] = useState<any[]>([]);
     const [isSavingConfig, setIsSavingConfig] = useState(false);
 
+    // Logic Module State
+    const [modules, setModules] = useState<any[]>([]);
+    const [selectedModuleId, setSelectedModuleId] = useState<string>('');
+    const [isSavingModule, setIsSavingModule] = useState(false);
+
     // Notification State
     const [notifTitle, setNotifTitle] = useState('');
     const [notifMessage, setNotifMessage] = useState('');
@@ -50,7 +56,31 @@ export default function AppManageHub() {
 
     useEffect(() => {
         fetchApp();
+        fetchModules();
     }, [id]);
+
+    const fetchModules = async () => {
+        try {
+            const res = await fetch('/api/logic-modules');
+            const data = await res.json();
+            if (data.success) setModules(data.data || []);
+        } catch (e) { console.error(e); }
+    };
+
+    const handleSaveModule = async () => {
+        setIsSavingModule(true);
+        try {
+            const res = await fetch(`/api/apps/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ logicModuleId: selectedModuleId || null }),
+            });
+            const data = await res.json();
+            if (data.success) alert('Logic module updated!');
+            else alert('Error: ' + data.error);
+        } catch (e) { console.error(e); }
+        finally { setIsSavingModule(false); }
+    };
 
     const fetchApp = async () => {
         try {
@@ -59,12 +89,10 @@ export default function AppManageHub() {
             if (data.success && data.data) {
                 setApp(data.data);
                 if (data.data.apiConfig) {
-                    // Load routes from apiConfig
                     const cfg = data.data.apiConfig;
                     if (cfg.routes && Array.isArray(cfg.routes)) {
                         setApiRoutes(cfg.routes);
                     } else {
-                        // Backward compat: migrate old format
                         const migrated: any[] = [];
                         if (cfg.batchesApi) migrated.push({ key: 'batches', url: cfg.batchesApi, responseKey: 'data', label: 'Batches List' });
                         if (cfg.myBatchesApi) migrated.push({ key: 'myBatches', url: cfg.myBatchesApi, responseKey: 'data', label: 'My Batches / Enrolled' });
@@ -72,6 +100,7 @@ export default function AppManageHub() {
                     }
                 }
                 if (data.data.navConfig) setNavConfig(data.data.navConfig);
+                if (data.data.logicModuleId) setSelectedModuleId(data.data.logicModuleId);
             } else {
                 router.push('/apps');
             }
@@ -261,6 +290,26 @@ export default function AppManageHub() {
                         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
                             <p className="text-sm font-semibold text-slate-500 mb-1">Status</p>
                             <h3 className={`text-3xl font-black ${app.status === 'LIVE' ? 'text-green-600' : 'text-amber-500'}`}>{app.status}</h3>
+                        </div>
+
+                        {/* Logic Module Card */}
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm col-span-full lg:col-span-2">
+                            <div className="flex items-center gap-2 mb-3">
+                                <Puzzle className="w-5 h-5 text-[#000AC3]" />
+                                <p className="text-sm font-semibold text-slate-500">Logic Module</p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <select value={selectedModuleId} onChange={e => setSelectedModuleId(e.target.value)} className="flex-1 px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm">
+                                    <option value="">No module assigned</option>
+                                    {modules.map((m: any) => <option key={m.id} value={m.id}>{m.name} ({m.type})</option>)}
+                                </select>
+                                <button onClick={handleSaveModule} disabled={isSavingModule} className="px-4 py-2 bg-[#000AC3] text-white text-sm font-bold rounded-lg hover:bg-blue-800 disabled:opacity-50">
+                                    {isSavingModule ? '...' : 'Save'}
+                                </button>
+                            </div>
+                            {selectedModuleId && (
+                                <Link href={`/modules/${selectedModuleId}`} className="text-xs text-[#000AC3] font-semibold mt-2 inline-block hover:underline">→ Edit Module Pipeline</Link>
+                            )}
                         </div>
                     </div>
                 )}
