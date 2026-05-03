@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { decryptData } from '@/lib/decrypt';
+import { getUpstreamBaseUrl } from '@/lib/upstream';
 
 export async function GET(request: Request) {
     return securedHandler(request, async () => {
@@ -34,6 +35,21 @@ export async function GET(request: Request) {
         }
 
         let resolvedUrl = route.url;
+
+        // Auto-rewrite old upstream URLs to the currently configured one
+        const currentUpstream = await getUpstreamBaseUrl();
+        const OLD_UPSTREAMS = [
+            'https://apiserverpro.vercel.app/api',
+            'https://apiserverpro.vercel.app',
+            'http://apiserverpro.vercel.app/api',
+        ];
+        for (const oldUrl of OLD_UPSTREAMS) {
+            if (resolvedUrl.startsWith(oldUrl)) {
+                resolvedUrl = resolvedUrl.replace(oldUrl, currentUpstream);
+                break;
+            }
+        }
+
         const placeholderRegex = /\{(\w+)\}/g;
         let match;
         while ((match = placeholderRegex.exec(route.url)) !== null) {
