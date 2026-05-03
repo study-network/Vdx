@@ -17,9 +17,7 @@ import { autoDecrypt } from '@/lib/decrypt';
  * Response format matches pimaxer: { success, data: { hls: { url }, dash: { url, drmDetails } } }
  */
 
-const UPSTREAM_VIDEO = 'https://apiserverpro.vercel.app/api/pw/video';
-const UPSTREAM_KID = 'https://apiserverpro.vercel.app/api/pw/kid';
-const UPSTREAM_OTP = 'https://apiserverpro.vercel.app/api/pw/otp';
+import { getUpstreamUrl } from '@/lib/upstream';
 
 async function fetchJson(url: string, timeoutMs = 15000): Promise<any> {
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
@@ -46,6 +44,7 @@ export async function GET(request: Request) {
         console.log(`[get-url-details] Starting: batch=${batchId}, child=${childId}`);
 
         // ── Step 1: Get Video URL (MPD + signedUrl) ──
+        const UPSTREAM_VIDEO = await getUpstreamUrl('pw/video');
         const videoUrl = `${UPSTREAM_VIDEO}?batchId=${encodeURIComponent(batchId)}&childId=${encodeURIComponent(childId)}&subjectId=default`;
         console.log(`[get-url-details] Step 1: Fetching video URL...`);
         
@@ -85,6 +84,7 @@ export async function GET(request: Request) {
         let key = '';
         try {
             console.log(`[get-url-details] Step 2: Fetching KID...`);
+            const UPSTREAM_KID = await getUpstreamUrl('pw/kid');
             const kidUrl = `${UPSTREAM_KID}?mpdUrl=${encodeURIComponent(fullMpdUrl)}`;
             let kidData = await fetchJson(kidUrl);
             kidData = await autoDecrypt(kidData);
@@ -94,6 +94,7 @@ export async function GET(request: Request) {
             // ── Step 3: Get Decryption Key ──
             if (kid) {
                 console.log(`[get-url-details] Step 3: Fetching OTP/Key...`);
+                const UPSTREAM_OTP = await getUpstreamUrl('pw/otp');
                 const otpUrl = `${UPSTREAM_OTP}?kid=${encodeURIComponent(kid)}`;
                 let otpData = await fetchJson(otpUrl);
                 otpData = await autoDecrypt(otpData);

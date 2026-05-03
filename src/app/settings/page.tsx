@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from 'react';
-import { User, Shield, Server, RefreshCw, Check, Loader2 } from 'lucide-react';
+import { User, Shield, Server, RefreshCw, Check, Loader2, Globe, Link2 } from 'lucide-react';
 
 export default function SettingsPage() {
     // Profile state
@@ -18,6 +18,12 @@ export default function SettingsPage() {
     const [config, setConfig] = useState({ maintenanceMode: 'false', twoFactor: 'false' });
     const [configLoading, setConfigLoading] = useState(true);
 
+    // Backend API URL
+    const [upstreamUrl, setUpstreamUrl] = useState('https://apiserverpro.netlify.app/api');
+    const [urlSaving, setUrlSaving] = useState(false);
+    const [urlSaved, setUrlSaved] = useState(false);
+    const [urlError, setUrlError] = useState('');
+
     useEffect(() => {
         // Load profile from localStorage
         const saved = localStorage.getItem('admin_profile');
@@ -31,7 +37,10 @@ export default function SettingsPage() {
         fetch('/api/app-config')
             .then(r => r.json())
             .then(data => {
-                if (data.success) setConfig(prev => ({ ...prev, ...data.data }));
+                if (data.success) {
+                    setConfig(prev => ({ ...prev, ...data.data }));
+                    if (data.data.upstreamApiUrl) setUpstreamUrl(data.data.upstreamApiUrl);
+                }
             })
             .catch(console.error)
             .finally(() => setConfigLoading(false));
@@ -89,6 +98,38 @@ export default function SettingsPage() {
         if (!confirm('Clear all cached data? This will reset local settings.')) return;
         localStorage.clear();
         window.location.reload();
+    };
+
+    const handleSaveUpstreamUrl = async () => {
+        const trimmed = upstreamUrl.trim().replace(/\/+$/, '');
+        if (!trimmed) {
+            setUrlError('URL cannot be empty');
+            return;
+        }
+        try {
+            new URL(trimmed);
+        } catch {
+            setUrlError('Please enter a valid URL');
+            return;
+        }
+        setUrlSaving(true);
+        setUrlError('');
+        try {
+            const res = await fetch('/api/app-config', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ upstreamApiUrl: trimmed })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error || 'Save failed');
+            setUpstreamUrl(trimmed);
+            setUrlSaved(true);
+            setTimeout(() => setUrlSaved(false), 2500);
+        } catch (e: any) {
+            setUrlError(e.message || 'Failed to save');
+        } finally {
+            setUrlSaving(false);
+        }
     };
 
     return (
@@ -199,6 +240,46 @@ export default function SettingsPage() {
 
                         <div className="pt-4 border-t border-slate-100">
                             <button onClick={handleClearCache} className="w-full px-4 py-2 border border-red-200 text-red-600 bg-red-50 rounded-md text-sm font-bold hover:bg-red-100 transition-colors">Clear App Cache</button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Backend API URL */}
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                    <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
+                        <Globe className="w-6 h-6 text-[#000AC3]" />
+                        <h2 className="text-xl font-bold text-slate-800">Backend API Server</h2>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div>
+                            <label className="block text-sm font-semibold text-slate-600 mb-1.5">Upstream API URL</label>
+                            <p className="text-xs text-slate-400 mb-2">The external API server used for video, DRM, and content routes. Changes take effect within 5 minutes.</p>
+                            <div className="flex items-center gap-2">
+                                <div className="flex-1 relative">
+                                    <Link2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                    <input
+                                        type="url"
+                                        value={upstreamUrl}
+                                        onChange={e => { setUpstreamUrl(e.target.value); setUrlError(''); setUrlSaved(false); }}
+                                        placeholder="https://apiserverpro.netlify.app/api"
+                                        className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-[#000AC3]/20 focus:border-[#000AC3]"
+                                    />
+                                </div>
+                            </div>
+                            {urlError && <p className="text-xs font-semibold text-red-500 mt-1">{urlError}</p>}
+                        </div>
+
+                        <button
+                            onClick={handleSaveUpstreamUrl}
+                            disabled={urlSaving}
+                            className="w-full px-4 py-2.5 bg-slate-900 text-white rounded-md text-sm font-bold hover:bg-slate-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                        >
+                            {urlSaving ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</> : urlSaved ? <><Check className="w-4 h-4" /> Saved!</> : 'Save API URL'}
+                        </button>
+
+                        <div className="pt-3 border-t border-slate-100">
+                            <p className="text-xs text-slate-400">Current: <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-600">{upstreamUrl}</code></p>
                         </div>
                     </div>
                 </div>

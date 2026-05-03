@@ -3,7 +3,7 @@ import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
 import { autoDecrypt } from '@/lib/decrypt';
 
-const UPSTREAM = 'https://apiserverpro.vercel.app/api/pw/kid';
+import { getUpstreamUrl } from '@/lib/upstream';
 
 export async function GET(request: Request) {
     return securedHandler(request, async () => {
@@ -14,6 +14,7 @@ export async function GET(request: Request) {
             return NextResponse.json({ success: false, error: 'mpdUrl is required' }, { status: 400 });
         }
 
+        const UPSTREAM = await getUpstreamUrl('pw/kid');
         const url = `${UPSTREAM}?mpdUrl=${encodeURIComponent(mpdUrl)}`;
         const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { autoDecrypt } from '@/lib/decrypt';
 
-const UPSTREAM = 'https://apiserverpro.vercel.app/api/pw/attachments-url';
+import { getUpstreamUrl } from '@/lib/upstream';
 
 export async function GET(request: Request) {
     return securedHandler(request, async () => {
@@ -18,6 +18,7 @@ export async function GET(request: Request) {
             );
         }
 
+        const UPSTREAM = await getUpstreamUrl('pw/attachments-url');
         const url = `${UPSTREAM}?BatchId=${encodeURIComponent(batchId)}&SubjectId=${encodeURIComponent(subjectId)}&ContentId=${encodeURIComponent(contentId)}`;
         const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
 
