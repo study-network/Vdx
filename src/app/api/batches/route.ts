@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { autoDecrypt } from '@/lib/decrypt';
 
 // GET: Fetch batches - either from our DB or proxied from an external API
 export async function GET(request: Request) {
@@ -45,7 +46,10 @@ export async function GET(request: Request) {
                     throw new Error(`External API returned ${externalRes.status}`);
                 }
 
-                const externalData = await externalRes.json();
+                let externalData = await externalRes.json();
+
+                // Auto-decrypt if the response is encrypted (Delta API uses AES-GCM)
+                externalData = await autoDecrypt(externalData);
 
                 // Try to normalize the response
                 // Support common formats: { data: [...] }, { results: [...] }, { batches: [...] }, or direct array
@@ -66,15 +70,22 @@ export async function GET(request: Request) {
 
                 // Map external fields to our standard format so Flutter always gets consistent data
                 const mappedBatches = normalizedBatches.map((batch: any, index: number) => ({
-                    id: batch.id || batch._id || batch.batchId || `ext-${index}`,
-                    title: batch.title || batch.name || batch.batchName || batch.batch_name || 'Untitled',
-                    description: batch.description || batch.desc || batch.details || '',
-                    instructor: batch.instructor || batch.teacher || batch.teacherName || batch.teacher_name || batch.byName || '',
-                    price: String(batch.price || batch.amount || batch.fee || '0'),
-                    status: batch.status || (batch.isActive ? 'LIVE' : 'DRAFT') || 'LIVE',
-                    bannerImage: batch.bannerImage || batch.banner || batch.image || batch.thumbnail || batch.previewImage || '',
+                    id: batch._id || batch.id || batch.batchId || batch.slug || `ext-${index}`,
+                    title: batch.batchName || batch.batch_name || batch.name || batch.title || batch.courseName || 'Untitled',
+                    description: batch.description || batch.desc || batch.details || batch.byName || '',
+                    instructor: batch.byName || batch.instructor || batch.teacher || batch.teacherName || batch.teacher_name || '',
+                    price: String(batch.feeAmount || batch.fee || batch.price || batch.amount || batch.originalBatchPrice || '0'),
+                    status: batch.status || (batch.isActive !== false ? 'LIVE' : 'DRAFT'),
+                    bannerImage: batch.previewImage || batch.bannerImage || batch.banner || batch.image || batch.thumbnail || '',
                     appId: appId,
                     source: 'external',
+                    // Keep extra useful fields
+                    externalId: batch._id || batch.id || '',
+                    slug: batch.slug || '',
+                    language: batch.language || '',
+                    classInfo: batch.class || batch.classInfo || '',
+                    startDate: batch.startDate || batch.start_date || '',
+                    feeType: batch.feeType || '',
                 }));
 
                 return NextResponse.json({
