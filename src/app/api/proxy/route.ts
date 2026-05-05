@@ -3,7 +3,64 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { decryptData } from '@/lib/decrypt';
 import { getUpstreamBaseUrl } from '@/lib/upstream';
+import { createHash } from 'crypto';
 
+// ── Cache helpers ──────────────────────────────────────
+function makeCacheKey(appId: string, routeKey: string, params: URLSearchParams): string {
+    const relevant: string[] = [];
+    params.forEach((val, key) => {
+        if (key !== 'appId' && key !== 'routeKey') relevant.push(`${key}=${val}`);
+    });
+    relevant.sort();
+    const hash = createHash('md5').update(relevant.join('&')).digest('hex').substring(0, 12);
+    return `proxy:${appId}:${routeKey}:${hash}`;
+}
+
+async function getCachedResponse(cacheKey: string): Promise<any | null> {
+    try {
+        const { data } = await supabaseAdmin
+            .from('api_cache')
+            .select('response, cached_at, ttl_seconds')
+            .eq('cache_key', cacheKey)
+            .single();
+
+        if (!data) return null;
+
+        // Update hit count (fire and forget)
+        void supabaseAdmin
+            .from('api_cache')
+            .update({ hit_count: (data as any).hit_count ? (data as any).hit_count + 1 : 1, last_hit_at: new Date().toISOString() })
+            .eq('cache_key', cacheKey);
+
+        return data.response;
+    } catch {
+        return null;
+    }
+}
+
+async function setCachedResponse(cacheKey: string, endpoint: string, response: any): Promise<void> {
+    try {
+        await supabaseAdmin
+            .from('api_cache')
+            .upsert({
+                cache_key: cacheKey,
+                endpoint,
+                response,
+                cached_at: new Date().toISOString(),
+                ttl_seconds: 300,
+                hit_count: 0,
+            }, { onConflict: 'cache_key' });
+    } catch {
+        // Cache write failure is non-critical
+    }
+}
+
+function isValidJsonResponse(res: Response): boolean {
+    const ct = res.headers.get('content-type') || '';
+    return ct.includes('application/json');
+}
+
+// ── Main proxy handler ──────────────────────────────────
 export async function GET(request: Request) {
     return securedHandler(request, async () => {
         const { searchParams } = new URL(request.url);
@@ -13,6 +70,8 @@ export async function GET(request: Request) {
         if (!appId || !routeKey) {
             return NextResponse.json({ success: false, error: 'appId and routeKey are required' }, { status: 400 });
         }
+
+        const cacheKey = makeCacheKey(appId, routeKey, searchParams);
 
         const { data: app, error: appError } = await supabaseAdmin
             .from('apps')
@@ -91,30 +150,61 @@ export async function GET(request: Request) {
             }
         }
 
-        const externalRes = await fetch(resolvedUrl, fetchOptions);
-        if (!externalRes.ok) {
-            return NextResponse.json({ success: false, error: `External API returned ${externalRes.status}` }, { status: 502 });
-        }
+        // ── Try fetching from upstream ──
+        try {
+            const externalRes = await fetch(resolvedUrl, fetchOptions);
 
-        let externalData = await externalRes.json();
-
-        if (route.isEncrypted) {
-            const encryptedText = externalData.encrypted || externalData.data || externalData;
-            if (typeof encryptedText === "string") {
-                externalData = await decryptData(encryptedText);
-            } else {
-                return NextResponse.json({ success: false, error: 'Encrypted data format error' }, { status: 400 });
+            // Check if response is valid JSON (promo detection)
+            if (!isValidJsonResponse(externalRes)) {
+                console.warn(`[proxy] Non-JSON response from ${resolvedUrl} — likely promo. Serving cache.`);
+                const cached = await getCachedResponse(cacheKey);
+                if (cached) {
+                    return NextResponse.json({ success: true, data: cached, source: 'cache', reason: 'promo_detected', routeKey });
+                }
+                return NextResponse.json({ success: false, error: 'Upstream returned non-JSON (promo detected) and no cache available' }, { status: 502 });
             }
+
+            if (!externalRes.ok) {
+                console.warn(`[proxy] Upstream returned ${externalRes.status} — serving cache.`);
+                const cached = await getCachedResponse(cacheKey);
+                if (cached) {
+                    return NextResponse.json({ success: true, data: cached, source: 'cache', reason: 'upstream_error', routeKey });
+                }
+                return NextResponse.json({ success: false, error: `External API returned ${externalRes.status}` }, { status: 502 });
+            }
+
+            let externalData = await externalRes.json();
+
+            if (route.isEncrypted) {
+                const encryptedText = externalData.encrypted || externalData.data || externalData;
+                if (typeof encryptedText === "string") {
+                    externalData = await decryptData(encryptedText);
+                } else {
+                    return NextResponse.json({ success: false, error: 'Encrypted data format error' }, { status: 400 });
+                }
+            }
+
+            const responseKey = route.responseKey || 'data';
+            let extractedData: any;
+            if (Array.isArray(externalData)) extractedData = externalData;
+            else if (externalData[responseKey]) extractedData = externalData[responseKey];
+            else if (externalData.data) extractedData = externalData.data;
+            else if (externalData.results) extractedData = externalData.results;
+            else extractedData = externalData;
+
+            // ── Cache the successful response (fire and forget) ──
+            setCachedResponse(cacheKey, resolvedUrl, extractedData);
+
+            return NextResponse.json({ success: true, data: extractedData, source: 'external', routeKey });
+
+        } catch (fetchError: any) {
+            // ── Upstream failed — try cache fallback ──
+            console.error(`[proxy] Upstream fetch failed: ${fetchError.message}. Attempting cache fallback.`);
+            const cached = await getCachedResponse(cacheKey);
+            if (cached) {
+                return NextResponse.json({ success: true, data: cached, source: 'cache', reason: 'upstream_down', routeKey });
+            }
+            return NextResponse.json({ success: false, error: `Upstream failed: ${fetchError.message}` }, { status: 502 });
         }
-
-        const responseKey = route.responseKey || 'data';
-        let extractedData: any;
-        if (Array.isArray(externalData)) extractedData = externalData;
-        else if (externalData[responseKey]) extractedData = externalData[responseKey];
-        else if (externalData.data) extractedData = externalData.data;
-        else if (externalData.results) extractedData = externalData.results;
-        else extractedData = externalData;
-
-        return NextResponse.json({ success: true, data: extractedData, source: 'external', routeKey });
     });
 }
