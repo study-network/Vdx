@@ -19,6 +19,7 @@ import {
   Activity,
   Plug2,
   Database,
+  FolderOpen,
 } from 'lucide-react';
 
 const navSections = [
@@ -51,6 +52,7 @@ const navSections = [
     items: [
       { name: 'API Health', path: '/api-health', icon: Activity },
       { name: 'API Connector', path: '/api-connector', icon: Plug2 },
+      { name: 'API Gallery', path: '/api-gallery', icon: FolderOpen },
       { name: 'App Version', path: '/app-version', icon: Rocket },
       { name: 'App Control', path: '/app-control', icon: Smartphone },
       { name: 'Quick Buttons', path: '/quick-buttons', icon: ListFilter },
