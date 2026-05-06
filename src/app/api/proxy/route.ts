@@ -228,8 +228,8 @@ export async function GET(request: Request) {
             else if (externalData.results) extractedData = externalData.results;
             else extractedData = externalData;
 
-            // Map entity_id to id for Next Toppers Subjects & Chapters
-            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && (routeKey === 'subjects' || routeKey === 'chapters') && Array.isArray(extractedData)) {
+            // Map entity_id to id for Next Toppers Subjects
+            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'subjects' && Array.isArray(extractedData)) {
                 extractedData = extractedData.map(item => {
                     let lectureCount = 0;
                     if (item.data && item.data.content_counts && item.data.content_counts.video) {
@@ -243,6 +243,37 @@ export async function GET(request: Request) {
                         lectureCount: lectureCount
                     };
                 });
+            }
+
+            // Map entity_id to id for Next Toppers Chapters
+            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'chapters' && Array.isArray(extractedData)) {
+                const hasFiles = extractedData.some(item => item.type === 'file' || item.type === 'video' || item.type === 'pdf' || item.type === 'test');
+                const hasFolders = extractedData.some(item => item.type === 'folder');
+                
+                if (hasFiles && !hasFolders) {
+                    // Next Toppers sometimes puts files directly under subjects instead of chapters.
+                    // If no chapters exist, create a fake "All Content" chapter that proxies back to the subject ID.
+                    extractedData = [{
+                        id: searchParams.get('subject_id') || '0',
+                        name: 'All Content',
+                        subject: 'All Content',
+                        lectureCount: extractedData.length
+                    }];
+                } else {
+                    extractedData = extractedData.filter(item => item.type === 'folder').map(item => {
+                        let lectureCount = 0;
+                        if (item.data && item.data.content_counts && item.data.content_counts.video) {
+                            lectureCount = (item.data.content_counts.video.free || 0) + (item.data.content_counts.video.paid || 0);
+                        }
+                        return {
+                            ...item,
+                            id: item.entity_id || item.id,
+                            subject: item.title || item.subject,
+                            name: item.title || item.name,
+                            lectureCount: lectureCount
+                        };
+                    });
+                }
             }
 
             // Handle Next Toppers chapter details (filtering & mapping videos, notes, dpp)
