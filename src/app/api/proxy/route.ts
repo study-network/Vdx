@@ -230,12 +230,53 @@ export async function GET(request: Request) {
 
             // Map entity_id to id for Next Toppers Subjects & Chapters
             if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && (routeKey === 'subjects' || routeKey === 'chapters') && Array.isArray(extractedData)) {
-                extractedData = extractedData.map(item => ({
-                    ...item,
-                    id: item.entity_id || item.id,
-                    subject: item.title || item.subject,
-                    name: item.title || item.name
-                }));
+                extractedData = extractedData.map(item => {
+                    let lectureCount = 0;
+                    if (item.data && item.data.content_counts && item.data.content_counts.video) {
+                        lectureCount = (item.data.content_counts.video.free || 0) + (item.data.content_counts.video.paid || 0);
+                    }
+                    return {
+                        ...item,
+                        id: item.entity_id || item.id,
+                        subject: item.title || item.subject,
+                        name: item.title || item.name,
+                        lectureCount: lectureCount
+                    };
+                });
+            }
+
+            // Handle Next Toppers chapter details (filtering & mapping videos, notes, dpp)
+            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'chapterDetails' && Array.isArray(extractedData)) {
+                const contentType = searchParams.get('contentType');
+                extractedData = extractedData.filter(item => {
+                    if (item.type === 'folder') return false; // Ignore sub-folders inside chapters
+                    if (!item.data) return false;
+                    const fileType = item.data.file_type || item.data.content_type;
+                    
+                    if (contentType === 'videos') return fileType === 2 || item.type === 'video';
+                    if (contentType === 'notes') return fileType === 1 || item.type === 'pdf';
+                    if (contentType === 'dpp') return fileType === 3 || item.type === 'test';
+                    return true;
+                }).map(item => {
+                    let url = item.data.file_url || '';
+                    if (item.data.download_urls && typeof item.data.download_urls === 'string') {
+                        try {
+                            const urls = JSON.parse(item.data.download_urls);
+                            if (Array.isArray(urls) && urls.length > 0) {
+                                // Get highest quality (last item typically)
+                                url = urls[urls.length - 1].url;
+                            }
+                        } catch(e) {}
+                    }
+                    return {
+                        ...item,
+                        id: item.entity_id || item.id,
+                        topic: item.title || item.name || item.topic,
+                        url: url,
+                        fileUrl: url,
+                        type: contentType === 'videos' ? 'lecture' : contentType === 'notes' ? 'notes' : 'dpp'
+                    };
+                });
             }
 
             // ── Cache the successful response (fire and forget) ──
