@@ -95,6 +95,10 @@ export async function GET(request: Request) {
 
         let resolvedUrl = route.url;
 
+        if (resolvedUrl === 'mock://empty-array') {
+            return NextResponse.json({ success: true, data: [], source: 'mock', routeKey });
+        }
+
         // Auto-rewrite old upstream URLs to the currently configured one
         const currentUpstream = await getUpstreamBaseUrl();
         const OLD_UPSTREAMS = [
@@ -106,6 +110,16 @@ export async function GET(request: Request) {
             if (resolvedUrl.startsWith(oldUrl)) {
                 resolvedUrl = resolvedUrl.replace(oldUrl, currentUpstream);
                 break;
+            }
+        }
+
+        // Next Toppers special ID mapping
+        if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b') {
+            const batchId = searchParams.get('batch_id') || searchParams.get('BatchId');
+            if (batchId && batchId.startsWith('00000000-0000-0000-0000-')) {
+                const numericId = parseInt(batchId.split('-').pop() || '0', 10).toString();
+                searchParams.set('batch_id', numericId);
+                searchParams.set('BatchId', numericId);
             }
         }
 
@@ -123,7 +137,7 @@ export async function GET(request: Request) {
 
         let fetchOptions: RequestInit = {
             method: route.method || 'GET',
-            headers: { 'Accept': 'application/json' },
+            headers: { 'Accept': 'application/json', ...(route.headers || {}) },
             signal: AbortSignal.timeout(15000),
         };
 
