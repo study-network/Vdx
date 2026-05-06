@@ -228,12 +228,13 @@ export async function GET(request: Request) {
             else if (externalData.results) extractedData = externalData.results;
             else extractedData = externalData;
 
-            // Map entity_id to id for Next Toppers Subjects
-            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'subjects' && Array.isArray(extractedData)) {
+            // Map entity_id to id for Next Toppers Subjects & Chapters
+            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && (routeKey === 'subjects' || routeKey === 'chapters') && Array.isArray(extractedData)) {
                 extractedData = extractedData.map(item => ({
                     ...item,
                     id: item.entity_id || item.id,
-                    subject: item.title || item.subject
+                    subject: item.title || item.subject,
+                    name: item.title || item.name
                 }));
             }
 
