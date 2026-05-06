@@ -1,4 +1,4 @@
-import { Users, Library, CheckSquare, TrendingUp, AppWindow, Bell, Activity, Wifi, WifiOff, Shield, Clock, Zap, BarChart3, ArrowUpRight, ArrowDownRight, RefreshCw } from 'lucide-react';
+import { Users, Library, CheckSquare, TrendingUp, AppWindow, Bell, Activity, Wifi, WifiOff, Shield, Clock, Zap, BarChart3, ArrowUpRight, ArrowDownRight, RefreshCw, Bug, Smartphone, AlertTriangle } from 'lucide-react';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import Link from 'next/link';
 import { VersionChart } from './VersionChart';
@@ -98,6 +98,29 @@ async function getXpLeaderboard() {
     }
 }
 
+async function getCrashOverview() {
+    try {
+        const since = new Date(Date.now() - 7 * 86400000).toISOString();
+        const [devicesRes, crashesRes, recentRes] = await Promise.all([
+            supabaseAdmin.from('devices').select('id', { count: 'exact', head: true }),
+            supabaseAdmin.from('crash_reports').select('device_id').gte('created_at', since),
+            supabaseAdmin.from('crash_reports').select('error_message, device_model, is_fatal, created_at')
+                .order('created_at', { ascending: false }).limit(3),
+        ]);
+        const totalDevices = devicesRes.count || 0;
+        const crashDeviceIds = new Set((crashesRes.data || []).map((c: any) => c.device_id).filter(Boolean));
+        const crashFreeRate = totalDevices > 0 ? Math.round(((totalDevices - crashDeviceIds.size) / totalDevices) * 100) : 100;
+        return {
+            totalDevices,
+            totalCrashes: crashesRes.data?.length || 0,
+            crashFreeRate,
+            recentCrashes: recentRes.data || [],
+        };
+    } catch {
+        return { totalDevices: 0, totalCrashes: 0, crashFreeRate: 100, recentCrashes: [] };
+    }
+}
+
 function timeAgo(dateStr: string): string {
     const now = new Date();
     const d = new Date(dateStr);
@@ -119,11 +142,12 @@ const VERSION_COLORS = [
 
 // ─── Page Component ────────────────────────────────────────
 export default async function Home() {
-    const [stats, versionStats, healthSummary, xpLeaders] = await Promise.all([
+    const [stats, versionStats, healthSummary, xpLeaders, crashData] = await Promise.all([
         getDashboardStats(),
         getVersionStats(),
         getHealthSummary(),
         getXpLeaderboard(),
+        getCrashOverview(),
     ]);
 
     const totalTracked = versionStats.total;
@@ -154,10 +178,44 @@ export default async function Home() {
             {/* ── Stats Row ── */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 <StatCard icon={<Users className="w-5 h-5" />} label="Total Users" value={stats.usersCount} color="indigo" />
+                <StatCard icon={<Smartphone className="w-5 h-5" />} label="Devices" value={crashData.totalDevices} color="blue" subtitle="Real app installs" />
                 <StatCard icon={<Activity className="w-5 h-5" />} label="Active 24h" value={versionStats.active24h} color="emerald" subtitle={`of ${totalTracked} tracked`} />
-                <StatCard icon={<Activity className="w-5 h-5" />} label="Active 7d" value={versionStats.active7d} color="blue" subtitle={`of ${totalTracked} tracked`} />
-                <StatCard icon={<Library className="w-5 h-5" />} label="Books" value={stats.booksCount} color="purple" />
+                <StatCard icon={<Shield className="w-5 h-5" />} label="Crash-Free" value={crashData.crashFreeRate} color="emerald" subtitle={`${crashData.totalCrashes} crashes (7d)`} />
                 <StatCard icon={<AppWindow className="w-5 h-5" />} label="Published Apps" value={stats.appsCount} color="amber" />
+            </div>
+
+            {/* ── Crash-Free Rate Bar ── */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+                <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                        <Bug className="w-4 h-4 text-red-500" /> App Stability (7 Days)
+                    </h3>
+                    <Link href="/crash-reports" className="text-xs font-bold text-[#000AC3] hover:underline flex items-center gap-1">
+                        View Crash Reports <ArrowUpRight className="w-3 h-3" />
+                    </Link>
+                </div>
+                <div className="relative w-full h-7 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full transition-all" style={{
+                        width: `${crashData.crashFreeRate}%`,
+                        background: crashData.crashFreeRate >= 95 ? 'linear-gradient(90deg, #059669, #10B981)' :
+                            crashData.crashFreeRate >= 80 ? 'linear-gradient(90deg, #D97706, #F59E0B)' :
+                            'linear-gradient(90deg, #DC2626, #EF4444)',
+                    }} />
+                    <span className="absolute inset-0 flex items-center justify-center text-xs font-black text-slate-700">
+                        {crashData.crashFreeRate}% crash-free users
+                    </span>
+                </div>
+                {crashData.recentCrashes.length > 0 && (
+                    <div className="mt-3 space-y-1">
+                        {crashData.recentCrashes.map((c: any, i: number) => (
+                            <div key={i} className="flex items-center gap-2 text-xs text-slate-500">
+                                <div className={`w-1.5 h-1.5 rounded-full ${c.is_fatal ? 'bg-red-500' : 'bg-amber-400'}`} />
+                                <span className="truncate flex-1">{c.error_message}</span>
+                                <span className="text-slate-300">{c.device_model}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
 
             {/* ── Main Grid: Version + Health ── */}
@@ -319,8 +377,8 @@ export default async function Home() {
                     { label: 'Manage Books', href: '/books', icon: Library },
                     { label: 'Test Series', href: '/tests', icon: CheckSquare },
                     { label: 'Manage Apps', href: '/apps', icon: AppWindow },
-                    { label: 'Notifications', href: '/notifications', icon: Bell },
-                    { label: 'App Version', href: '/app-version', icon: TrendingUp },
+                    { label: 'Crash Reports', href: '/crash-reports', icon: Bug },
+                    { label: 'App Manager', href: '/app-version', icon: TrendingUp },
                     { label: 'Analytics', href: '/analytics', icon: BarChart3 },
                 ].map((item) => (
                     <Link key={item.href} href={item.href} className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 hover:shadow-md hover:border-[#000AC3]/30 transition-all group text-center">

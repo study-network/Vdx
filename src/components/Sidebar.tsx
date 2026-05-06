@@ -20,6 +20,7 @@ import {
   Plug2,
   Database,
   FolderOpen,
+  Bug,
 } from 'lucide-react';
 
 const navSections = [
@@ -53,6 +54,7 @@ const navSections = [
       { name: 'API Health', path: '/api-health', icon: Activity },
       { name: 'API Connector', path: '/api-connector', icon: Plug2 },
       { name: 'API Gallery', path: '/api-gallery', icon: FolderOpen },
+      { name: 'Crash Reports', path: '/crash-reports', icon: Bug },
       { name: 'App Manager', path: '/app-version', icon: Rocket },
       { name: 'Quick Buttons', path: '/quick-buttons', icon: ListFilter },
       { name: 'Cache Manager', path: '/cache', icon: Database },
