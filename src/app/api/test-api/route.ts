@@ -72,11 +72,34 @@ export async function POST(request: Request) {
             responseData = await res.text();
         }
 
-        // Truncate response to 5KB for storage
+        // Safely truncate response for storage (max ~8KB)
         let truncated: any;
-        if (typeof responseData === 'object') {
-            const str = JSON.stringify(responseData);
-            truncated = str.length > 5000 ? JSON.parse(str.substring(0, 5000) + '"}') : responseData;
+        if (typeof responseData === 'object' && responseData !== null) {
+            const fullStr = JSON.stringify(responseData);
+            if (fullStr.length <= 8000) {
+                truncated = responseData;
+            } else {
+                // Safe truncation: keep top-level structure, truncate large nested values
+                try {
+                    const safe: Record<string, any> = {};
+                    for (const [k, v] of Object.entries(responseData)) {
+                        const valStr = JSON.stringify(v);
+                        if (valStr.length > 2000) {
+                            if (Array.isArray(v)) {
+                                safe[k] = v.slice(0, 3); // Keep first 3 items of large arrays
+                                safe[`_${k}_truncated`] = `${v.length} total items, showing first 3`;
+                            } else {
+                                safe[k] = valStr.substring(0, 500) + '...[truncated]';
+                            }
+                        } else {
+                            safe[k] = v;
+                        }
+                    }
+                    truncated = safe;
+                } catch {
+                    truncated = { raw: fullStr.substring(0, 3000), _note: 'Response truncated' };
+                }
+            }
         } else {
             truncated = { raw: String(responseData).substring(0, 3000) };
         }
