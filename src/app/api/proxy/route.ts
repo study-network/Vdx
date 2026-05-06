@@ -279,6 +279,48 @@ export async function GET(request: Request) {
             // Handle Next Toppers chapter details (filtering & mapping videos, notes, dpp)
             if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'chapterDetails' && Array.isArray(extractedData)) {
                 const contentType = searchParams.get('contentType');
+
+                // If the response contains sub-folders (e.g. "Lectures", "Notes"), fetch the contents of the matching one!
+                const folders = extractedData.filter(item => item.type === 'folder');
+                if (folders.length > 0) {
+                    let targetFolderId = null;
+                    if (contentType === 'videos') {
+                        const f = folders.find(f => /lecture|video/i.test(f.title));
+                        if (f) targetFolderId = f.entity_id;
+                    } else if (contentType === 'notes') {
+                        const f = folders.find(f => /note|pdf|revision/i.test(f.title));
+                        if (f) targetFolderId = f.entity_id;
+                    } else if (contentType === 'dpp') {
+                        const f = folders.find(f => /dpp|wpp|test|practice/i.test(f.title));
+                        if (f) targetFolderId = f.entity_id;
+                    }
+
+                    if (targetFolderId) {
+                        try {
+                            const secondPayload = {
+                                course_id: searchParams.get('batch_id') || searchParams.get('batchId') || '',
+                                folder_id: targetFolderId,
+                                page: '1',
+                                limit: '1000',
+                                keyword: '',
+                                parent_course_id: '0',
+                                is_free: ''
+                            };
+                            const secondRes = await fetch(configRoute.url, {
+                                method: configRoute.method,
+                                headers: newHeaders,
+                                body: JSON.stringify(secondPayload)
+                            });
+                            const secondData = await secondRes.json();
+                            extractedData = secondData.data || [];
+                        } catch (e) {
+                            extractedData = [];
+                        }
+                    } else {
+                        extractedData = []; // No matching sub-folder found
+                    }
+                }
+
                 extractedData = extractedData.filter(item => {
                     if (item.type === 'folder') return false; // Ignore sub-folders inside chapters
                     if (!item.data) return false;
