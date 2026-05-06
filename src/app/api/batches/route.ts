@@ -30,43 +30,85 @@ export async function GET(request: Request) {
             console.warn('Could not fetch app config, falling back to DB:', appError.message);
         }
 
-        const externalBatchesApi = app?.apiConfig?.batchesApi;
+        const externalBatchesApi = app?.apiConfig?.batchesApi
+            // Also check routes array (admin panel stores routes there)
+            || app?.apiConfig?.routes?.find((r: any) =>
+                r.key === 'batches' ||
+                r.key === 'Batches List' ||
+                r.key === 'batchesList' ||
+                (r.key || '').toLowerCase().includes('batch')
+            )?.url
+            || '';
 
         if (externalBatchesApi && externalBatchesApi.trim() !== '') {
             // ===== EXTERNAL API MODE =====
-            // Proxy the request to the external API
+            // Fetch ALL pages from the external API (most return 30 per page)
             try {
-                const externalRes = await fetch(externalBatchesApi, {
-                    method: 'GET',
-                    headers: { 'Accept': 'application/json' },
-                    signal: AbortSignal.timeout(10000), // 10s timeout
-                });
+                let allBatches: any[] = [];
+                let page = 1;
+                const MAX_PAGES = 50; // Safety limit
+                const baseApiUrl = externalBatchesApi.replace(/\?.*$/, ''); // strip existing query
+                const existingParams = new URL(externalBatchesApi, 'https://dummy.com').searchParams;
 
-                if (!externalRes.ok) {
-                    throw new Error(`External API returned ${externalRes.status}`);
+                while (page <= MAX_PAGES) {
+                    // Build URL with page param
+                    const pageUrl = new URL(baseApiUrl, 'https://dummy.com');
+                    existingParams.forEach((val, key) => pageUrl.searchParams.set(key, val));
+                    pageUrl.searchParams.set('page', String(page));
+
+                    const fetchUrl = baseApiUrl.startsWith('http')
+                        ? `${baseApiUrl}?${pageUrl.searchParams.toString()}`
+                        : externalBatchesApi; // fallback if URL is relative
+
+                    console.log(`[batches] Fetching page ${page}: ${fetchUrl}`);
+
+                    const externalRes = await fetch(fetchUrl, {
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json' },
+                        signal: AbortSignal.timeout(30000), // 30s timeout per page
+                    });
+
+                    if (!externalRes.ok) {
+                        if (page === 1) throw new Error(`External API returned ${externalRes.status}`);
+                        break; // Non-first page fail = we got what we could
+                    }
+
+                    let externalData = await externalRes.json();
+                    externalData = await autoDecrypt(externalData);
+
+                    // Extract array from response
+                    let pageBatches: any[] = [];
+                    if (Array.isArray(externalData)) {
+                        pageBatches = externalData;
+                    } else if (externalData.data && Array.isArray(externalData.data)) {
+                        pageBatches = externalData.data;
+                    } else if (externalData.results && Array.isArray(externalData.results)) {
+                        pageBatches = externalData.results;
+                    } else if (externalData.batches && Array.isArray(externalData.batches)) {
+                        pageBatches = externalData.batches;
+                    } else if (page === 1) {
+                        pageBatches = [externalData];
+                    }
+
+                    if (pageBatches.length === 0) {
+                        console.log(`[batches] Page ${page} empty — done. Total: ${allBatches.length}`);
+                        break;
+                    }
+
+                    allBatches = allBatches.concat(pageBatches);
+                    console.log(`[batches] Page ${page}: ${pageBatches.length} items. Running total: ${allBatches.length}`);
+
+                    // If this page returned less than expected, assume it's the last
+                    if (pageBatches.length < 25) {
+                        console.log(`[batches] Last page (got ${pageBatches.length} < 25). Total: ${allBatches.length}`);
+                        break;
+                    }
+
+                    page++;
                 }
 
-                let externalData = await externalRes.json();
-
-                // Auto-decrypt if the response is encrypted (Delta API uses AES-GCM)
-                externalData = await autoDecrypt(externalData);
-
-                // Try to normalize the response
-                // Support common formats: { data: [...] }, { results: [...] }, { batches: [...] }, or direct array
-                let normalizedBatches: any[] = [];
-
-                if (Array.isArray(externalData)) {
-                    normalizedBatches = externalData;
-                } else if (externalData.data && Array.isArray(externalData.data)) {
-                    normalizedBatches = externalData.data;
-                } else if (externalData.results && Array.isArray(externalData.results)) {
-                    normalizedBatches = externalData.results;
-                } else if (externalData.batches && Array.isArray(externalData.batches)) {
-                    normalizedBatches = externalData.batches;
-                } else {
-                    // Unknown format — wrap in array if it's an object
-                    normalizedBatches = [externalData];
-                }
+                const normalizedBatches = allBatches;
+                console.log(`[batches] Total fetched across ${page} page(s): ${normalizedBatches.length}`);
 
                 // Log raw fields of first batch to diagnose mapping issues
                 if (normalizedBatches.length > 0) {
@@ -107,7 +149,7 @@ export async function GET(request: Request) {
                         id: batch._id || batch.id || batch.batchId || batch.slug || `ext-${index}`,
                         title: batch.batchName || batch.batch_name || batch.name || batch.title || batch.courseName || 'Untitled',
                         description: batch.description || batch.desc || batch.details || '',
-                        instructor: batch.byName || batch.instructorName || batch.instructor || batch.teacher || batch.teacherName || batch.teacher_name || batch.facultyName || '',
+                        instructor: batch.byName || batch.instructorName || batch.instructor || batch.teacher || batch.teacherName || batch.teacher_name || batch.facultyName || 'VidyaX',
                         price: String(batch.feeAmount || batch.fee || batch.price || batch.amount || batch.originalBatchPrice || '0'),
                         status: batch.status || (batch.isActive !== false ? 'LIVE' : 'DRAFT'),
                         bannerImage: imageUrl,
