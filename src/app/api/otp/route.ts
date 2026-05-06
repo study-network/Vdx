@@ -15,6 +15,9 @@ export async function GET(request: Request) {
         }
 
         const UPSTREAM = await getUpstreamUrl('pw/otp');
+        if (!UPSTREAM) {
+            return NextResponse.json({ success: false, error: 'Upstream API not configured in Admin Panel → Settings', not_configured: true }, { status: 503 });
+        }
         const url = `${UPSTREAM}?kid=${encodeURIComponent(kid)}`;
         const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
 

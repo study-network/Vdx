@@ -19,6 +19,16 @@ export async function GET(request: Request) {
         }
 
         const UPSTREAM = await getUpstreamUrl('pw/attachments-url');
+
+        // If upstream URL not configured in Admin Panel → Settings → Backend API URL
+        if (!UPSTREAM) {
+            return NextResponse.json({
+                success: false,
+                error: 'Notes API not configured. Please set the Backend API URL in Admin Panel → Settings.',
+                not_configured: true,
+            }, { status: 503 });
+        }
+
         const url = `${UPSTREAM}?BatchId=${encodeURIComponent(batchId)}&SubjectId=${encodeURIComponent(subjectId)}&ContentId=${encodeURIComponent(contentId)}`;
         const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
 

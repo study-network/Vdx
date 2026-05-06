@@ -124,12 +124,15 @@ export async function GET() {
             .eq('is_active', true);
 
         // 3. Build list of endpoints to check
-        const checks: { name: string; url: string }[] = [
-            {
-                name: 'Primary Upstream API',
-                url: upstreamUrl,
-            },
-        ];
+        const checks: { name: string; url: string }[] = [];
+
+        // Only add upstream if configured
+        if (upstreamUrl) {
+            checks.push({ name: 'Primary Upstream API', url: upstreamUrl });
+        } else {
+            // Add a synthetic "not configured" result instead of failing
+            checks.push({ name: 'Primary Upstream API', url: 'not-configured' });
+        }
 
         (connectors || []).forEach((c) => {
             const healthUrl = c.health_endpoint

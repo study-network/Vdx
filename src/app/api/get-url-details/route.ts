@@ -45,6 +45,12 @@ async function getFallbackVideoApi(): Promise<string | null> {
 async function resolvePrimary(batchId: string, childId: string) {
     // Step 1: Get Video URL (MPD + signedUrl)
     const UPSTREAM_VIDEO = await getUpstreamUrl('pw/video');
+
+    // If upstream URL not configured → fail clearly so fallback kicks in
+    if (!UPSTREAM_VIDEO) {
+        throw new Error('Upstream API URL not configured in Admin Panel → Settings');
+    }
+
     const videoUrl = `${UPSTREAM_VIDEO}?batchId=${encodeURIComponent(batchId)}&childId=${encodeURIComponent(childId)}&subjectId=default`;
     console.log(`[get-url-details] Step 1: Fetching video URL...`);
 

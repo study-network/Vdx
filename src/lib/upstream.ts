@@ -1,25 +1,28 @@
 import { supabaseAdmin } from './supabase-admin';
 
 /**
- * Default upstream API base URL.
- * This can be overridden from the admin panel Settings → Backend API URL.
- * The value is stored in the `app_config` table with key = `upstreamApiUrl`.
+ * Upstream API base URL — configured from Admin Panel → Settings → Backend API URL.
+ * Stored in `app_config` table with key = `upstreamApiUrl`.
+ * 
+ * NO hardcoded default: if not configured, returns null so the calling route
+ * can return a clear "Please configure in Admin Panel" error instead of
+ * silently hitting a broken URL.
  */
-const DEFAULT_UPSTREAM = 'https://apiserverpro.netlify.app/api';
 
 // In-memory cache (avoids hitting Supabase on every API request)
 let _cachedUrl: string | null = null;
 let _cacheTimestamp = 0;
+let _isCacheSet = false; // distinguish between "cached null" and "not yet fetched"
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Returns the configured upstream API base URL.
- * Reads from Supabase `app_config` table, falls back to DEFAULT_UPSTREAM.
+ * Returns the configured upstream API base URL, or null if not configured.
+ * Reads from Supabase `app_config` table with key `upstreamApiUrl`.
  * Result is cached for 5 minutes.
  */
-export async function getUpstreamBaseUrl(): Promise<string> {
+export async function getUpstreamBaseUrl(): Promise<string | null> {
     const now = Date.now();
-    if (_cachedUrl && (now - _cacheTimestamp) < CACHE_TTL_MS) {
+    if (_isCacheSet && (now - _cacheTimestamp) < CACHE_TTL_MS) {
         return _cachedUrl;
     }
 
@@ -30,26 +33,29 @@ export async function getUpstreamBaseUrl(): Promise<string> {
             .eq('key', 'upstreamApiUrl')
             .single();
 
-        if (!error && data?.value) {
+        if (!error && data?.value && data.value.trim() !== '') {
             // Strip trailing slash for consistency
-            _cachedUrl = data.value.replace(/\/+$/, '');
+            _cachedUrl = data.value.trim().replace(/\/+$/, '');
         } else {
-            _cachedUrl = DEFAULT_UPSTREAM;
+            _cachedUrl = null; // Not configured
         }
     } catch {
-        _cachedUrl = DEFAULT_UPSTREAM;
+        _cachedUrl = null;
     }
 
     _cacheTimestamp = now;
-    return _cachedUrl!;
+    _isCacheSet = true;
+    return _cachedUrl;
 }
 
 /**
- * Builds a full upstream endpoint URL.
- * Example: getUpstreamUrl('pw/video') → 'https://apiserverpro.netlify.app/api/pw/video'
+ * Builds a full upstream endpoint URL, or returns null if not configured.
+ * Example: getUpstreamUrl('pw/video') → 'https://your-api.com/api/pw/video'
+ * Returns null if admin has not configured an upstream URL in Settings.
  */
-export async function getUpstreamUrl(path: string): Promise<string> {
+export async function getUpstreamUrl(path: string): Promise<string | null> {
     const base = await getUpstreamBaseUrl();
+    if (!base) return null;
     // Ensure no double slashes
     const cleanPath = path.replace(/^\/+/, '');
     return `${base}/${cleanPath}`;
@@ -62,4 +68,5 @@ export async function getUpstreamUrl(path: string): Promise<string> {
 export function invalidateUpstreamCache(): void {
     _cachedUrl = null;
     _cacheTimestamp = 0;
+    _isCacheSet = false;
 }

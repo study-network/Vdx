@@ -68,25 +68,67 @@ export async function GET(request: Request) {
                     normalizedBatches = [externalData];
                 }
 
+                // Log raw fields of first batch to diagnose mapping issues
+                if (normalizedBatches.length > 0) {
+                    const firstRaw = normalizedBatches[0];
+                    console.log('[batches] Raw field names:', Object.keys(firstRaw));
+                    console.log('[batches] Raw first batch:', JSON.stringify(firstRaw).substring(0, 800));
+                }
+
                 // Map external fields to our standard format so Flutter always gets consistent data
-                const mappedBatches = normalizedBatches.map((batch: any, index: number) => ({
-                    id: batch._id || batch.id || batch.batchId || batch.slug || `ext-${index}`,
-                    title: batch.batchName || batch.batch_name || batch.name || batch.title || batch.courseName || 'Untitled',
-                    description: batch.description || batch.desc || batch.details || batch.byName || '',
-                    instructor: batch.byName || batch.instructor || batch.teacher || batch.teacherName || batch.teacher_name || '',
-                    price: String(batch.feeAmount || batch.fee || batch.price || batch.amount || batch.originalBatchPrice || '0'),
-                    status: batch.status || (batch.isActive !== false ? 'LIVE' : 'DRAFT'),
-                    bannerImage: batch.previewImage || batch.bannerImage || batch.banner || batch.image || batch.thumbnail || '',
-                    appId: appId,
-                    source: 'external',
-                    // Keep extra useful fields
-                    externalId: batch._id || batch.id || '',
-                    slug: batch.slug || '',
-                    language: batch.language || '',
-                    classInfo: batch.class || batch.classInfo || '',
-                    startDate: batch.startDate || batch.start_date || '',
-                    feeType: batch.feeType || '',
-                }));
+                const mappedBatches = normalizedBatches.map((batch: any, index: number) => {
+                    // Try every known image field variant
+                    const imageUrl =
+                        batch.imageUrl ||
+                        batch.bannerImageUrl ||
+                        batch.previewImage ||
+                        batch.bannerImage ||
+                        batch.banner ||
+                        batch.image ||
+                        batch.thumbnail ||
+                        batch.thumbnailUrl ||
+                        batch.coverImage ||
+                        batch.coverImageUrl ||
+                        batch.imgUrl ||
+                        batch.photo ||
+                        batch.batchImage ||
+                        batch.courseImage ||
+                        batch.icon ||
+                        batch.iconUrl ||
+                        batch.batchIcon ||
+                        // nested image objects
+                        batch.images?.banner ||
+                        batch.images?.thumbnail ||
+                        batch.media?.banner ||
+                        batch.media?.image ||
+                        '';
+
+                    return {
+                        id: batch._id || batch.id || batch.batchId || batch.slug || `ext-${index}`,
+                        title: batch.batchName || batch.batch_name || batch.name || batch.title || batch.courseName || 'Untitled',
+                        description: batch.description || batch.desc || batch.details || '',
+                        instructor: batch.byName || batch.instructorName || batch.instructor || batch.teacher || batch.teacherName || batch.teacher_name || batch.facultyName || '',
+                        price: String(batch.feeAmount || batch.fee || batch.price || batch.amount || batch.originalBatchPrice || '0'),
+                        status: batch.status || (batch.isActive !== false ? 'LIVE' : 'DRAFT'),
+                        bannerImage: imageUrl,
+                        appId: appId,
+                        source: 'external',
+                        externalId: batch._id || batch.id || batch.batchId || '',
+                        slug: batch.slug || batch.batchSlug || '',
+                        language: batch.language || batch.medium || '',
+                        classInfo: batch.class || batch.classInfo || batch.className || '',
+                        startDate: batch.startDate || batch.start_date || batch.batchStartDate || '',
+                        feeType: batch.feeType || batch.fee_type || '',
+                        enrollmentCount: batch.enrollmentCount || batch.totalEnrollments || batch.enrolledUsers || batch.enrolledStudents || 0,
+                    };
+                });
+
+                // Debug mode: return raw field names for diagnosis
+                const isDebug = new URL(request.url).searchParams.get('debug') === 'true';
+                const debugInfo = isDebug && normalizedBatches.length > 0 ? {
+                    rawKeys: Object.keys(normalizedBatches[0]),
+                    rawFirstBatch: normalizedBatches[0],
+                } : undefined;
 
                 return NextResponse.json({
                     success: true,
@@ -94,6 +136,7 @@ export async function GET(request: Request) {
                     data: mappedBatches,
                     source: 'external',
                     sourceUrl: externalBatchesApi,
+                    ...(debugInfo ? { _debug: debugInfo } : {}),
                 });
             } catch (extError: any) {
                 console.error('External API fetch failed:', extError.message);

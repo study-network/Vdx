@@ -26,10 +26,11 @@ export default function SettingsPage() {
     const [configLoading, setConfigLoading] = useState(true);
 
     // Upstream URL
-    const [upstreamUrl, setUpstreamUrl] = useState('https://apiserverpro.netlify.app/api');
+    const [upstreamUrl, setUpstreamUrl] = useState('');
     const [urlSaving, setUrlSaving] = useState(false);
     const [urlSaved, setUrlSaved] = useState(false);
     const [urlError, setUrlError] = useState('');
+    const [urlNotConfigured, setUrlNotConfigured] = useState(false);
 
     useEffect(() => {
         // Load real user session from Supabase
@@ -49,7 +50,12 @@ export default function SettingsPage() {
             .then(data => {
                 if (data.success) {
                     setConfig(prev => ({ ...prev, ...data.data }));
-                    if (data.data.upstreamApiUrl) setUpstreamUrl(data.data.upstreamApiUrl);
+                    if (data.data.upstreamApiUrl) {
+                        setUpstreamUrl(data.data.upstreamApiUrl);
+                        setUrlNotConfigured(false);
+                    } else {
+                        setUrlNotConfigured(true); // Not set in DB
+                    }
                     if (data.data.lastPasswordChange) setLastPwChange(data.data.lastPasswordChange);
                 }
             })
@@ -114,6 +120,7 @@ export default function SettingsPage() {
             });
             const data = await res.json();
             if (!data.success) throw new Error(data.error);
+            setUrlNotConfigured(false);
             setUrlSaved(true);
             setTimeout(() => setUrlSaved(false), 2500);
         } catch (e: any) { setUrlError(e.message); }
@@ -245,15 +252,27 @@ export default function SettingsPage() {
                     </div>
 
                     <div className="space-y-4">
+                        {/* ⚠️ Not configured warning */}
+                        {urlNotConfigured && (
+                            <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                                <Server className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+                                <p className="text-xs text-amber-700 font-semibold">
+                                    ⚠️ No upstream API configured! Videos, notes, and DPP will not work until you set this URL.
+                                </p>
+                            </div>
+                        )}
+
                         <div>
                             <label className="block text-sm font-semibold text-slate-600 mb-1.5">Upstream API URL</label>
-                            <p className="text-xs text-slate-400 mb-2">External API for video, DRM, content. Changes take effect within 5 minutes.</p>
+                            <p className="text-xs text-slate-400 mb-2">External API base URL for video, DRM, notes, and content. Changes take effect within 5 min (cached).</p>
                             <div className="relative">
                                 <Link2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                 <input type="url" value={upstreamUrl}
                                     onChange={e => { setUpstreamUrl(e.target.value); setUrlError(''); setUrlSaved(false); }}
-                                    placeholder="https://apiserverpro.netlify.app/api"
-                                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono outline-none focus:ring-2 focus:ring-[#000AC3]/20 focus:border-[#000AC3]" />
+                                    placeholder="https://your-api-server.com/api"
+                                    className={`w-full pl-9 pr-4 py-2 bg-slate-50 border rounded-lg text-sm font-mono outline-none focus:ring-2 focus:ring-[#000AC3]/20 focus:border-[#000AC3] ${
+                                        urlNotConfigured ? 'border-amber-300' : 'border-slate-200'
+                                    }`} />
                             </div>
                             {urlError && <p className="text-xs font-semibold text-red-500 mt-1">{urlError}</p>}
                         </div>
@@ -263,9 +282,11 @@ export default function SettingsPage() {
                             {urlSaving ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</> : urlSaved ? <><Check className="w-4 h-4" /> Saved!</> : 'Save API URL'}
                         </button>
 
-                        <div className="pt-3 border-t border-slate-100">
-                            <p className="text-xs text-slate-400">Current: <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-600">{upstreamUrl}</code></p>
-                        </div>
+                        {!urlNotConfigured && upstreamUrl && (
+                            <div className="pt-3 border-t border-slate-100">
+                                <p className="text-xs text-slate-400">Active: <code className="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-600">{upstreamUrl}</code></p>
+                            </div>
+                        )}
 
                         <div className="pt-4 border-t border-slate-100">
                             <h3 className="text-sm font-bold text-slate-800 mb-2">Maintenance Mode</h3>

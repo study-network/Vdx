@@ -20,6 +20,15 @@ export async function GET(request: Request) {
         }
 
         const UPSTREAM = await getUpstreamUrl('pw/video');
+
+        if (!UPSTREAM) {
+            return NextResponse.json({
+                success: false,
+                error: 'Upstream API not configured. Please set the Backend API URL in Admin Panel → Settings.',
+                not_configured: true,
+            }, { status: 503 });
+        }
+
         const url = `${UPSTREAM}?batchId=${encodeURIComponent(batchId)}&childId=${encodeURIComponent(childId)}&subjectId=${encodeURIComponent(subjectId)}`;
         
         console.log(`[get-url] Fetching: ${url}`);
