@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Save, Send, Plus, Trash2, Smartphone, Users, LayoutTemplate, Link2, Bell, BookOpen, X, Loader2, Edit2, Info, BarChart3, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Save, Send, Plus, Trash2, Smartphone, Users, LayoutTemplate, Link2, Bell, BookOpen, X, Loader2, Edit2, Info, BarChart3, TrendingUp, Library, Shield, Key, Eye, EyeOff, ChevronUp, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { Puzzle } from 'lucide-react';
+import ApiGalleryPicker from '@/components/ApiGalleryPicker';
 
 const MATERIAL_ICONS = [
     { label: 'Video / Batches', value: 'video_library' },
@@ -36,6 +37,8 @@ export default function AppManageHub() {
     const [apiRoutes, setApiRoutes] = useState<any[]>([]);
     const [navConfig, setNavConfig] = useState<any[]>([]);
     const [isSavingConfig, setIsSavingConfig] = useState(false);
+    const [galleryPickerIdx, setGalleryPickerIdx] = useState<number | null>(null);
+    const [showAuthIdx, setShowAuthIdx] = useState<number | null>(null);
 
     // Logic Module State
     const [modules, setModules] = useState<any[]>([]);
@@ -425,17 +428,23 @@ export default function AppManageHub() {
                                 {apiRoutes.map((route, idx) => (
                                     <div key={idx} className="p-4 border border-slate-200 bg-slate-50 rounded-xl space-y-3">
                                         <div className="flex items-center justify-between">
-                                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Route #{idx + 1}</span>
-                                            <button onClick={() => { const u = [...apiRoutes]; u.splice(idx, 1); setApiRoutes(u); }} className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                                            <div className="flex items-center gap-2">
+                                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${(route.method || 'GET') === 'GET' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{route.method || 'GET'}</span>
+                                                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Route #{idx + 1} {route.label && `— ${route.label}`}</span>
+                                                {route.auth_type && route.auth_type !== 'none' && <Shield className="w-3.5 h-3.5 text-blue-500" />}
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                                <button onClick={() => setGalleryPickerIdx(idx)} className="px-2.5 py-1 bg-[#000AC3]/10 text-[#000AC3] rounded-lg text-[10px] font-bold hover:bg-[#000AC3]/20 flex items-center gap-1">
+                                                    <Library className="w-3 h-3" /> Gallery
+                                                </button>
+                                                <button onClick={() => { const u = [...apiRoutes]; u.splice(idx, 1); setApiRoutes(u); }} className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                                            </div>
                                         </div>
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Route Key</label>
-                                                <select
-                                                    value={route.key}
-                                                    onChange={(e) => { const u = [...apiRoutes]; u[idx].key = e.target.value; u[idx].label = e.target.selectedOptions[0]?.text || ''; setApiRoutes(u); }}
-                                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm"
-                                                >
+                                                <select value={route.key} onChange={(e) => { const u = [...apiRoutes]; u[idx].key = e.target.value; u[idx].label = e.target.selectedOptions[0]?.text || ''; setApiRoutes(u); }}
+                                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm">
                                                     <option value="">Select type...</option>
                                                     <option value="batches">Batches List</option>
                                                     <option value="batchDetail">Batch Detail</option>
@@ -452,66 +461,75 @@ export default function AppManageHub() {
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Response Key</label>
-                                                <input
-                                                    value={route.responseKey}
-                                                    onChange={(e) => { const u = [...apiRoutes]; u[idx].responseKey = e.target.value; setApiRoutes(u); }}
-                                                    type="text"
-                                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm"
-                                                    placeholder="e.g. data, results, batches"
-                                                />
+                                                <input value={route.responseKey} onChange={(e) => { const u = [...apiRoutes]; u[idx].responseKey = e.target.value; setApiRoutes(u); }}
+                                                    type="text" className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" placeholder="e.g. data, results" />
                                             </div>
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">API URL Template</label>
-                                            <input
-                                                value={route.url}
-                                                onChange={(e) => { const u = [...apiRoutes]; u[idx].url = e.target.value; setApiRoutes(u); }}
-                                                type="text"
-                                                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm"
-                                                placeholder="https://api.example.com/v1/batches/{batch_id}/subjects"
-                                            />
-                                            <p className="text-xs text-slate-400 mt-1">
-                                                💡 Use placeholders: <code className="text-[#000AC3]">{'{batchId}'}</code> <code className="text-[#000AC3]">{'{subjectSlug}'}</code> <code className="text-[#000AC3]">{'{topicSlug}'}</code> <code className="text-[#000AC3]">{'{contentType}'}</code>
-                                            </p>
+                                            <input value={route.url} onChange={(e) => { const u = [...apiRoutes]; u[idx].url = e.target.value; setApiRoutes(u); }}
+                                                type="text" className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm"
+                                                placeholder="https://api.example.com/v1/batches/{batch_id}/subjects" />
                                         </div>
-                                        <div className="grid grid-cols-2 gap-3 mt-3">
+                                        <div className="grid grid-cols-3 gap-3">
                                             <div>
-                                                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">HTTP Method</label>
-                                                <select
-                                                    value={route.method || 'GET'}
-                                                    onChange={(e) => { const u = [...apiRoutes]; u[idx].method = e.target.value; setApiRoutes(u); }}
-                                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm"
-                                                >
-                                                    <option value="GET">GET</option>
-                                                    <option value="POST">POST</option>
+                                                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Method</label>
+                                                <select value={route.method || 'GET'} onChange={(e) => { const u = [...apiRoutes]; u[idx].method = e.target.value; setApiRoutes(u); }}
+                                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm">
+                                                    <option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option>
                                                 </select>
                                             </div>
-                                            <div className="flex items-center">
-                                                <input
-                                                    type="checkbox"
-                                                    id={`encrypt-${idx}`}
-                                                    checked={route.isEncrypted || false}
-                                                    onChange={(e) => { const u = [...apiRoutes]; u[idx].isEncrypted = e.target.checked; setApiRoutes(u); }}
-                                                    className="w-4 h-4 text-[#000AC3] border-gray-300 rounded focus:ring-[#000AC3]"
-                                                />
-                                                <label htmlFor={`encrypt-${idx}`} className="ml-2 text-sm font-medium text-slate-700">
-                                                    API is Encrypted
+                                            <div>
+                                                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Auth Type</label>
+                                                <select value={route.auth_type || 'none'} onChange={(e) => { const u = [...apiRoutes]; u[idx].auth_type = e.target.value; setApiRoutes(u); }}
+                                                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm">
+                                                    <option value="none">No Auth</option>
+                                                    <option value="bearer">Bearer Token</option>
+                                                    <option value="jwt">JWT</option>
+                                                    <option value="api_key">API Key</option>
+                                                    <option value="custom_header">Custom Header</option>
+                                                </select>
+                                            </div>
+                                            <div className="flex items-center gap-3 pt-5">
+                                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                                    <input type="checkbox" checked={route.isEncrypted || false}
+                                                        onChange={(e) => { const u = [...apiRoutes]; u[idx].isEncrypted = e.target.checked; setApiRoutes(u); }}
+                                                        className="w-4 h-4 accent-[#000AC3]" />
+                                                    <span className="text-xs font-semibold text-slate-600">Encrypted</span>
                                                 </label>
                                             </div>
                                         </div>
-                                        {route.method === 'POST' && (
-                                            <div className="mt-3">
+
+                                        {/* Auth Config — shown when auth is not none */}
+                                        {route.auth_type && route.auth_type !== 'none' && (
+                                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-2">
+                                                <h4 className="text-xs font-bold text-blue-700 flex items-center gap-1"><Key className="w-3 h-3" /> Auth Config</h4>
+                                                {(route.auth_type === 'bearer' || route.auth_type === 'jwt') && (
+                                                    <input type="text" value={route.auth_token || ''} onChange={(e) => { const u = [...apiRoutes]; u[idx].auth_token = e.target.value; setApiRoutes(u); }}
+                                                        placeholder="Paste Bearer/JWT token here..." className="w-full px-3 py-2 border border-blue-200 rounded-lg text-xs font-mono bg-white outline-none" />
+                                                )}
+                                                {route.auth_type === 'api_key' && (
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <input type="text" value={route.auth_header_name || ''} onChange={(e) => { const u = [...apiRoutes]; u[idx].auth_header_name = e.target.value; setApiRoutes(u); }}
+                                                            placeholder="Header name (e.g. x-api-key)" className="px-3 py-2 border border-blue-200 rounded-lg text-xs bg-white" />
+                                                        <input type="text" value={route.auth_key_value || ''} onChange={(e) => { const u = [...apiRoutes]; u[idx].auth_key_value = e.target.value; setApiRoutes(u); }}
+                                                            placeholder="Key value" className="px-3 py-2 border border-blue-200 rounded-lg text-xs font-mono bg-white" />
+                                                    </div>
+                                                )}
+                                                {route.auth_type === 'custom_header' && (
+                                                    <textarea value={route.custom_headers || ''} onChange={(e) => { const u = [...apiRoutes]; u[idx].custom_headers = e.target.value; setApiRoutes(u); }}
+                                                        rows={2} placeholder={'{"app_id":"123","platform":"3"}'} className="w-full px-3 py-2 border border-blue-200 rounded-lg text-xs font-mono bg-white" />
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* POST body */}
+                                        {(route.method === 'POST' || route.method === 'PUT') && (
+                                            <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Payload Template (JSON)</label>
-                                                <textarea
-                                                    value={route.payloadTemplate || ''}
-                                                    onChange={(e) => { const u = [...apiRoutes]; u[idx].payloadTemplate = e.target.value; setApiRoutes(u); }}
+                                                <textarea value={route.payloadTemplate || ''} onChange={(e) => { const u = [...apiRoutes]; u[idx].payloadTemplate = e.target.value; setApiRoutes(u); }}
                                                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-xs whitespace-pre"
-                                                    placeholder={`{\n  "batchId": "{batch_id}"\n}`}
-                                                    rows={4}
-                                                />
-                                                <p className="text-xs text-slate-400 mt-1">
-                                                    💡 Placeholders like <code className="text-[#000AC3]">{'{batch_id}'}</code> will be replaced with real values.
-                                                </p>
+                                                    placeholder={'{\n  "batch_id": "{batch_id}"\n}'} rows={3} />
                                             </div>
                                         )}
                                     </div>
@@ -729,6 +747,33 @@ export default function AppManageHub() {
                         </form>
                     </div>
                 </div>
+            )}
+            {/* Gallery Picker Modal */}
+            {galleryPickerIdx !== null && (
+                <ApiGalleryPicker
+                    filterTag={apiRoutes[galleryPickerIdx]?.key || ''}
+                    onClose={() => setGalleryPickerIdx(null)}
+                    onSelect={(api) => {
+                        const u = [...apiRoutes];
+                        const idx = galleryPickerIdx;
+                        u[idx].url = api.url;
+                        u[idx].method = api.method || 'GET';
+                        if (api.auth_type && api.auth_type !== 'none') {
+                            u[idx].auth_type = api.auth_type;
+                            if (api.auth_config?.token) u[idx].auth_token = api.auth_config.token;
+                            if (api.auth_config?.api_key) { u[idx].auth_key_value = api.auth_config.api_key; u[idx].auth_header_name = api.auth_config.header_name; }
+                        }
+                        if (api.headers && Object.keys(api.headers).length > 0) {
+                            u[idx].custom_headers = JSON.stringify(api.headers);
+                            if (!u[idx].auth_type || u[idx].auth_type === 'none') u[idx].auth_type = 'custom_header';
+                        }
+                        if (api.request_body) u[idx].payloadTemplate = JSON.stringify(api.request_body, null, 2);
+                        u[idx].isEncrypted = api.is_encrypted;
+                        if (!u[idx].label) u[idx].label = api.name;
+                        setApiRoutes(u);
+                        setGalleryPickerIdx(null);
+                    }}
+                />
             )}
         </div>
     );
