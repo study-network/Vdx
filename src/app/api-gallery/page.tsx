@@ -94,22 +94,24 @@ export default function ApiGalleryPage() {
         setTestingId(api.id);
         try {
             const start = Date.now();
-            const headers: Record<string, string> = { 'Accept': 'application/json' };
-            if (api.auth_type === 'bearer' || api.auth_type === 'jwt') {
-                headers['Authorization'] = `Bearer ${api.auth_config?.token || ''}`;
-            } else if (api.auth_type === 'api_key') {
-                headers[api.auth_config?.header_name || 'x-api-key'] = api.auth_config?.api_key || '';
-            }
-            const res = await fetch(api.url, { headers, signal: AbortSignal.timeout(15000) });
-            const latency = Date.now() - start;
-            const ct = res.headers.get('content-type') || '';
-            let body: any;
-            try { body = await res.json(); } catch { body = await res.text().catch(() => 'No body'); }
-
-            const status = res.ok ? 'healthy' : 'error';
-            const truncatedResponse = typeof body === 'object'
-                ? JSON.parse(JSON.stringify(body).substring(0, 5000))
-                : { raw: String(body).substring(0, 2000) };
+            // Use server-side proxy to avoid CORS and send ALL headers faithfully
+            const proxyRes = await fetch('/api/test-api', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    url: api.url,
+                    method: api.method || 'GET',
+                    headers: api.headers || {},
+                    request_body: api.request_body || null,
+                    auth_type: api.auth_type,
+                    auth_config: api.auth_config || {},
+                }),
+                signal: AbortSignal.timeout(25000),
+            });
+            const result = await proxyRes.json();
+            const latency = result.latency || (Date.now() - start);
+            const status = result.ok ? 'healthy' : 'error';
+            const truncatedResponse = result.response || { error: result.error || 'No response' };
 
             await fetch('/api/api-gallery', {
                 method: 'PUT',
@@ -117,10 +119,10 @@ export default function ApiGalleryPage() {
                 body: JSON.stringify({
                     id: api.id,
                     last_tested_at: new Date().toISOString(),
-                    last_test_status: status,
+                    last_test_status: result.success ? status : 'error',
                     last_test_latency_ms: latency,
                     last_test_response: truncatedResponse,
-                    is_encrypted: typeof body === 'object' && typeof body?.data === 'string' && /^[0-9a-f]{16,}:[0-9a-f]{32,}$/i.test(body.data),
+                    is_encrypted: result.is_encrypted || false,
                 }),
             });
             fetchApis();
