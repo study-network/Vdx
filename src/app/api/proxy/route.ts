@@ -138,14 +138,23 @@ export async function GET(request: Request) {
             }
         }
 
+        // Normalize headers
+        const normalizedHeaders = new Headers();
+        normalizedHeaders.set('Accept', 'application/json');
+        if (route.headers) {
+            for (const [key, value] of Object.entries(route.headers)) {
+                normalizedHeaders.set(key, value as string);
+            }
+        }
+
         let fetchOptions: RequestInit = {
             method: route.method || 'GET',
-            headers: { 'Accept': 'application/json', ...(route.headers || {}) },
+            headers: normalizedHeaders,
             signal: AbortSignal.timeout(15000),
         };
 
         if (route.method === 'POST') {
-            fetchOptions.headers = { ...fetchOptions.headers, 'Content-Type': 'application/json' };
+            normalizedHeaders.set('Content-Type', 'application/json');
             if (route.payloadTemplate) {
                 let resolvedPayload = route.payloadTemplate;
                 const payloadRegex = /\{(\w+)\}/g;
