@@ -45,9 +45,12 @@ export async function POST(request: Request) {
             .insert({
                 name,
                 url,
+                method: body.method || 'GET',
                 tags: body.tags || [],
                 auth_type: body.auth_type || 'none',
                 auth_config: body.auth_config || {},
+                headers: body.headers || {},
+                request_body: body.request_body || null,
                 is_encrypted: body.is_encrypted || false,
                 response_format: body.response_format || 'json',
                 description: body.description || '',
@@ -87,6 +90,9 @@ export async function PUT(request: Request) {
         if (body.is_encrypted !== undefined) updateData.is_encrypted = body.is_encrypted;
         if (body.response_format) updateData.response_format = body.response_format;
         if (body.description !== undefined) updateData.description = body.description;
+        if (body.method) updateData.method = body.method;
+        if (body.headers !== undefined) updateData.headers = body.headers;
+        if (body.request_body !== undefined) updateData.request_body = body.request_body;
 
         // Test result updates
         if (body.last_tested_at) updateData.last_tested_at = body.last_tested_at;

@@ -1,20 +1,23 @@
--- API Gallery table — store and manage external APIs with auth, tags, and cached responses
+-- Enable UUID extension first
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- API Gallery table
 CREATE TABLE IF NOT EXISTS api_gallery (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name TEXT NOT NULL,
-  url TEXT NOT NULL,
-  tags TEXT[] DEFAULT '{}',
-  auth_type TEXT DEFAULT 'none' CHECK (auth_type IN ('none', 'api_key', 'bearer', 'jwt', 'custom_header')),
-  auth_config JSONB DEFAULT '{}',
-  is_encrypted BOOLEAN DEFAULT false,
-  response_format TEXT DEFAULT 'json',
-  description TEXT DEFAULT '',
-  last_tested_at TIMESTAMPTZ,
-  last_test_status TEXT,
-  last_test_latency_ms INT,
-  last_test_response JSONB,
-  created_at TIMESTAMPTZ DEFAULT now(),
-  updated_at TIMESTAMPTZ DEFAULT now()
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  url text NOT NULL,
+  tags text[] DEFAULT '{}',
+  auth_type text DEFAULT 'none',
+  auth_config jsonb DEFAULT '{}',
+  is_encrypted boolean DEFAULT false,
+  response_format text DEFAULT 'json',
+  description text DEFAULT '',
+  last_tested_at timestamptz,
+  last_test_status text,
+  last_test_latency_ms int,
+  last_test_response jsonb,
+  created_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now()
 );
 
 -- Enable RLS

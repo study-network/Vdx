@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { Lexend } from 'next/font/google';
 import './globals.css';
-import Sidebar from '@/components/Sidebar';
-import Header from '@/components/Header';
+import LayoutShell from '@/components/LayoutShell';
 
 const lexend = Lexend({ subsets: ['latin'] });
 
@@ -20,13 +19,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={`${lexend.className} bg-slate-50 text-slate-800 antialiased font-sans`}>
         <div className="min-h-screen bg-slate-50">
-          <Sidebar />
-          <div className="ml-64 flex flex-col min-h-screen">
-            <Header />
-            <main className="flex-1 p-8 overflow-x-hidden">
-              {children}
-            </main>
-          </div>
+          <LayoutShell>{children}</LayoutShell>
         </div>
       </body>
     </html>

@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react';
 import {
     Library, Plus, Trash2, Loader2, RefreshCw, Save, TestTube,
-    Shield, Key, Globe, Tag, Lock, Unlock, Clock, Zap,
+    Shield, Key, Globe, Tag, Lock, Clock, Zap, Terminal,
     CheckCircle2, XCircle, Eye, EyeOff, Copy, Search, X
 } from 'lucide-react';
+import CurlImportModal from '@/components/CurlImportModal';
 
 const AUTH_TYPES = [
     { value: 'none', label: 'No Auth', icon: Globe },
@@ -18,9 +19,9 @@ const AUTH_TYPES = [
 const TAG_PRESETS = ['batches', 'video', 'video-fallback', 'content', 'auth', 'subjects', 'lectures', 'drm', 'proxy'];
 
 interface ApiEntry {
-    id: string; name: string; url: string; tags: string[];
-    auth_type: string; auth_config: any; is_encrypted: boolean;
-    response_format: string; description: string;
+    id: string; name: string; url: string; method: string; tags: string[];
+    auth_type: string; auth_config: any; headers: any; request_body: any;
+    is_encrypted: boolean; response_format: string; description: string;
     last_tested_at: string | null; last_test_status: string | null;
     last_test_latency_ms: number | null; last_test_response: any;
     created_at: string; updated_at: string;
@@ -37,10 +38,12 @@ export default function ApiGalleryPage() {
     const [viewResponseId, setViewResponseId] = useState<string | null>(null);
     const [showSecret, setShowSecret] = useState(false);
     const [editId, setEditId] = useState<string | null>(null);
+    const [showCurlImport, setShowCurlImport] = useState(false);
 
     const [form, setForm] = useState({
-        name: '', url: '', tags: [] as string[], auth_type: 'none',
-        auth_config: {} as Record<string, string>, is_encrypted: false,
+        name: '', url: '', method: 'GET', tags: [] as string[], auth_type: 'none',
+        auth_config: {} as Record<string, string>, headers: {} as Record<string, string>,
+        request_body: null as any, is_encrypted: false,
         response_format: 'json', description: '', customTag: '',
     });
 
@@ -60,7 +63,7 @@ export default function ApiGalleryPage() {
         if (!form.name || !form.url) return;
         setSaving(true);
         try {
-            const payload = { ...form, customTag: undefined };
+            const payload = { ...form, customTag: undefined, request_body: form.request_body || undefined };
             const method = editId ? 'PUT' : 'POST';
             const body = editId ? { ...payload, id: editId } : payload;
             const res = await fetch('/api/api-gallery', {
@@ -78,7 +81,7 @@ export default function ApiGalleryPage() {
 
     const resetForm = () => {
         setShowForm(false); setEditId(null);
-        setForm({ name: '', url: '', tags: [], auth_type: 'none', auth_config: {}, is_encrypted: false, response_format: 'json', description: '', customTag: '' });
+        setForm({ name: '', url: '', method: 'GET', tags: [], auth_type: 'none', auth_config: {}, headers: {}, request_body: null, is_encrypted: false, response_format: 'json', description: '', customTag: '' });
     };
 
     const deleteApi = async (id: string) => {
@@ -134,7 +137,7 @@ export default function ApiGalleryPage() {
 
     const editApi = (api: ApiEntry) => {
         setEditId(api.id);
-        setForm({ name: api.name, url: api.url, tags: api.tags || [], auth_type: api.auth_type, auth_config: api.auth_config || {}, is_encrypted: api.is_encrypted, response_format: api.response_format, description: api.description, customTag: '' });
+        setForm({ name: api.name, url: api.url, method: api.method || 'GET', tags: api.tags || [], auth_type: api.auth_type, auth_config: api.auth_config || {}, headers: api.headers || {}, request_body: api.request_body || null, is_encrypted: api.is_encrypted, response_format: api.response_format, description: api.description, customTag: '' });
         setShowForm(true);
     };
 
@@ -177,6 +180,10 @@ export default function ApiGalleryPage() {
                         className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold text-sm hover:bg-slate-200">
                         <RefreshCw className="w-4 h-4" /> Refresh
                     </button>
+                    <button onClick={() => setShowCurlImport(true)}
+                        className="flex items-center gap-2 px-4 py-2 bg-slate-800 text-white rounded-lg font-bold text-sm hover:bg-slate-700">
+                        <Terminal className="w-4 h-4" /> Import cURL
+                    </button>
                     <button onClick={() => { resetForm(); setShowForm(true); }}
                         className="flex items-center gap-2 px-5 py-2.5 bg-[#000AC3] text-white rounded-lg font-bold shadow-md hover:bg-blue-800 transition-colors">
                         <Plus className="w-5 h-5" /> Add API
@@ -208,7 +215,17 @@ export default function ApiGalleryPage() {
             {/* Add/Edit Form */}
             {showForm && (
                 <div className="bg-white rounded-xl border-2 border-[#000AC3]/20 shadow-lg p-6 space-y-5">
-                    <h2 className="text-lg font-bold text-slate-800">{editId ? 'Edit API' : 'Add New API'}</h2>
+                    <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-bold text-slate-800">{editId ? 'Edit API' : 'Add New API'}</h2>
+                        <select value={form.method} onChange={e => setForm({ ...form, method: e.target.value })}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 text-sm font-bold bg-white">
+                            <option value="GET">GET</option>
+                            <option value="POST">POST</option>
+                            <option value="PUT">PUT</option>
+                            <option value="PATCH">PATCH</option>
+                            <option value="DELETE">DELETE</option>
+                        </select>
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wider">Name</label>
@@ -326,7 +343,10 @@ export default function ApiGalleryPage() {
                             {/* Card Header */}
                             <div className="p-5 pb-3">
                                 <div className="flex items-start justify-between mb-2">
-                                    <h3 className="font-bold text-slate-800 text-base truncate flex-1">{api.name}</h3>
+                                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-black shrink-0 ${(api.method||'GET') === 'GET' ? 'bg-emerald-100 text-emerald-700' : (api.method||'GET') === 'POST' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>{api.method || 'GET'}</span>
+                                        <h3 className="font-bold text-slate-800 text-base truncate">{api.name}</h3>
+                                    </div>
                                     <div className="flex items-center gap-1 ml-2 shrink-0">
                                         {api.is_encrypted && <Lock className="w-3.5 h-3.5 text-amber-500" />}
                                         {api.last_test_status === 'healthy'
@@ -413,6 +433,22 @@ export default function ApiGalleryPage() {
                     <li>• <strong>Pick from gallery</strong> when setting up batch APIs in app config</li>
                 </ul>
             </div>
+
+            {showCurlImport && (
+                <CurlImportModal
+                    onClose={() => setShowCurlImport(false)}
+                    onImport={async (data) => {
+                        try {
+                            const res = await fetch('/api/api-gallery', {
+                                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(data),
+                            });
+                            const json = await res.json();
+                            if (json.success) { setShowCurlImport(false); fetchApis(); }
+                        } catch (e) { console.error(e); }
+                    }}
+                />
+            )}
         </div>
     );
 }
