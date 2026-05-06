@@ -187,7 +187,17 @@ export async function GET(request: Request) {
                 if (cached) {
                     return NextResponse.json({ success: true, data: cached, source: 'cache', reason: 'upstream_error', routeKey });
                 }
-                return NextResponse.json({ success: false, error: `External API returned ${externalRes.status}` }, { status: 502 });
+                const errorText = await externalRes.text();
+                return NextResponse.json({ 
+                    success: false, 
+                    error: `External API returned ${externalRes.status}`, 
+                    debug: {
+                        url: resolvedUrl,
+                        body: fetchOptions.body,
+                        headers: fetchOptions.headers,
+                        errorText: errorText.substring(0, 1000)
+                    } 
+                }, { status: 502 });
             }
 
             let externalData = await externalRes.json();
