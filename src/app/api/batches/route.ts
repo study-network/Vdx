@@ -64,11 +64,12 @@ export async function GET(request: Request) {
             try {
                 let allBatches: any[] = [];
                 let page = reqPage ? parseInt(reqPage) : 1;
-                const MAX_PAGES = reqPage ? page : 50; // Safety limit, if reqPage is provided, loop only once
+                let maxPages = reqPage ? page : 50; // Safeguard loop
+                let totalItemsCount: number | null = null;
                 const baseApiUrl = externalBatchesApi.replace(/\?.*$/, ''); // strip existing query
                 const existingParams = new URL(externalBatchesApi, 'https://dummy.com').searchParams;
 
-                while (page <= MAX_PAGES) {
+                while (page <= maxPages) {
                     // Build URL with page param
                     const pageUrl = new URL(baseApiUrl, 'https://dummy.com');
                     existingParams.forEach((val, key) => pageUrl.searchParams.set(key, val));
@@ -105,6 +106,13 @@ export async function GET(request: Request) {
 
                     let externalData = await externalRes.json();
                     externalData = await autoDecrypt(externalData);
+
+                    if (page === (reqPage ? parseInt(reqPage) : 1)) {
+                        if (externalData.total !== undefined) totalItemsCount = externalData.total;
+                        else if (externalData.totalItems !== undefined) totalItemsCount = externalData.totalItems;
+                        else if (externalData.count !== undefined) totalItemsCount = externalData.count;
+                        else if (externalData.data && externalData.data.total) totalItemsCount = externalData.data.total;
+                    }
 
                     // Extract array from response
                     let pageBatches: any[] = [];
@@ -217,6 +225,7 @@ export async function GET(request: Request) {
                     success: true,
                     count: mappedBatches.length,
                     data: mappedBatches,
+                    totalItems: totalItemsCount !== null ? totalItemsCount : mappedBatches.length,
                     source: 'external',
                     sourceUrl: externalBatchesApi,
                     ...(debugInfo ? { _debug: debugInfo } : {}),
