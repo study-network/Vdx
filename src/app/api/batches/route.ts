@@ -64,7 +64,7 @@ export async function GET(request: Request) {
             try {
                 let allBatches: any[] = [];
                 let page = reqPage ? parseInt(reqPage) : 1;
-                let maxPages = reqPage ? page : 50; // Safeguard loop
+                const maxPages = page; // Always fetch exactly one page — app handles pagination
                 let totalItemsCount: number | null = null;
                 const baseApiUrl = externalBatchesApi.replace(/\?.*$/, ''); // strip existing query
                 const existingParams = new URL(externalBatchesApi, 'https://dummy.com').searchParams;
