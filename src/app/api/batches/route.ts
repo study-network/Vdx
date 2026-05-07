@@ -96,7 +96,7 @@ export async function GET(request: Request) {
                     const externalRes = await fetch(fetchUrl, {
                         method: 'GET',
                         headers: fetchHeaders,
-                        signal: AbortSignal.timeout(30000), // 30s timeout per page
+                        signal: AbortSignal.timeout(25000), // 25s timeout per page
                     });
 
                     if (!externalRes.ok) {
@@ -232,8 +232,12 @@ export async function GET(request: Request) {
                 });
             } catch (extError: any) {
                 console.error('External API fetch failed:', extError.message);
-                // Fall back to internal DB if external API fails
-                console.warn('Falling back to internal database...');
+                // Return error instead of silently falling back to internal DB
+                return NextResponse.json({
+                    success: false,
+                    error: `External API failed: ${extError.message}`,
+                    source: 'external_error',
+                }, { status: 502 });
             }
         }
 
