@@ -293,6 +293,9 @@ export async function GET(request: Request) {
                     } else if (contentType === 'dpp') {
                         const f = folders.find(f => /dpp|wpp|test|practice/i.test(f.title));
                         if (f) targetFolderId = f.entity_id;
+                    } else if (contentType === 'modules') {
+                        const f = folders.find(f => /module|acp|book/i.test(f.title));
+                        if (f) targetFolderId = f.entity_id;
                     }
 
                     if (targetFolderId) {
@@ -329,6 +332,7 @@ export async function GET(request: Request) {
                     if (contentType === 'videos') return fileType === 2 || item.type === 'video';
                     if (contentType === 'notes') return fileType === 1 || item.type === 'pdf';
                     if (contentType === 'dpp') return fileType === 3 || item.type === 'test';
+                    if (contentType === 'modules') return fileType === 1 || item.type === 'pdf';
                     return true;
                 }).map(item => {
                     let url = item.data.file_url || '';
@@ -347,7 +351,7 @@ export async function GET(request: Request) {
                         topic: item.title || item.name || item.topic,
                         url: url,
                         fileUrl: url,
-                        type: contentType === 'videos' ? 'lecture' : contentType === 'notes' ? 'notes' : 'dpp'
+                        type: contentType === 'videos' ? 'lecture' : contentType === 'notes' ? 'notes' : contentType === 'modules' ? 'modules' : 'dpp'
                     };
                 });
             }

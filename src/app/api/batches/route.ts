@@ -7,6 +7,8 @@ export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
         const appId = searchParams.get('appId');
+        const reqPage = searchParams.get('page');
+        const reqSearch = searchParams.get('search');
 
         if (!appId) {
             // No appId = return all batches from our DB
@@ -30,23 +32,39 @@ export async function GET(request: Request) {
             console.warn('Could not fetch app config, falling back to DB:', appError.message);
         }
 
-        const externalBatchesApi = app?.apiConfig?.batchesApi
-            // Also check routes array (admin panel stores routes there)
-            || app?.apiConfig?.routes?.find((r: any) =>
+        let externalBatchesApi = app?.apiConfig?.batchesApi || '';
+        let routeConfig: any = null;
+
+        const targetKey = (reqSearch && reqSearch.trim() !== '') ? 'searchBatches' : 'batches';
+
+        let batchesRoute = app?.apiConfig?.routes?.find((r: any) =>
+            r.key === targetKey
+        );
+
+        // Fallback if searchBatches is not found
+        if (!batchesRoute) {
+            batchesRoute = app?.apiConfig?.routes?.find((r: any) =>
                 r.key === 'batches' ||
                 r.key === 'Batches List' ||
                 r.key === 'batchesList' ||
                 (r.key || '').toLowerCase().includes('batch')
-            )?.url
-            || '';
+            );
+        }
+
+        if (batchesRoute) {
+            routeConfig = batchesRoute;
+            if (!externalBatchesApi || targetKey === 'searchBatches') {
+                externalBatchesApi = batchesRoute.url;
+            }
+        }
 
         if (externalBatchesApi && externalBatchesApi.trim() !== '') {
             // ===== EXTERNAL API MODE =====
-            // Fetch ALL pages from the external API (most return 30 per page)
+            // Fetch ALL pages from the external API or just the requested page
             try {
                 let allBatches: any[] = [];
-                let page = 1;
-                const MAX_PAGES = 50; // Safety limit
+                let page = reqPage ? parseInt(reqPage) : 1;
+                const MAX_PAGES = reqPage ? page : 50; // Safety limit, if reqPage is provided, loop only once
                 const baseApiUrl = externalBatchesApi.replace(/\?.*$/, ''); // strip existing query
                 const existingParams = new URL(externalBatchesApi, 'https://dummy.com').searchParams;
 
@@ -55,6 +73,11 @@ export async function GET(request: Request) {
                     const pageUrl = new URL(baseApiUrl, 'https://dummy.com');
                     existingParams.forEach((val, key) => pageUrl.searchParams.set(key, val));
                     pageUrl.searchParams.set('page', String(page));
+                    
+                    if (reqSearch && reqSearch.trim() !== '') {
+                        // For PW API it uses 'name' param for searching
+                        pageUrl.searchParams.set('name', reqSearch.trim());
+                    }
 
                     const fetchUrl = baseApiUrl.startsWith('http')
                         ? `${baseApiUrl}?${pageUrl.searchParams.toString()}`
@@ -62,9 +85,16 @@ export async function GET(request: Request) {
 
                     console.log(`[batches] Fetching page ${page}: ${fetchUrl}`);
 
+                    const fetchHeaders: any = { 'Accept': 'application/json' };
+                    if (routeConfig && routeConfig.headers) {
+                        for (const k of Object.keys(routeConfig.headers)) {
+                            fetchHeaders[k] = routeConfig.headers[k];
+                        }
+                    }
+
                     const externalRes = await fetch(fetchUrl, {
                         method: 'GET',
-                        headers: { 'Accept': 'application/json' },
+                        headers: fetchHeaders,
                         signal: AbortSignal.timeout(30000), // 30s timeout per page
                     });
 
@@ -99,12 +129,23 @@ export async function GET(request: Request) {
                     console.log(`[batches] Page ${page}: ${pageBatches.length} items. Running total: ${allBatches.length}`);
 
                     // If this page returned less than expected, assume it's the last
-                    if (pageBatches.length < 25) {
-                        console.log(`[batches] Last page (got ${pageBatches.length} < 25). Total: ${allBatches.length}`);
+                    // PW returns 20 items per page
+                    if (pageBatches.length < 20 && !reqPage) {
+                        console.log(`[batches] Last page (got ${pageBatches.length} < 20). Total: ${allBatches.length}`);
                         break;
                     }
 
                     page++;
+                }
+
+                // If we didn't use an external search API, filter locally in the proxy
+                if (reqSearch && reqSearch.trim() !== '' && routeConfig?.key !== 'searchBatches') {
+                    const term = reqSearch.toLowerCase();
+                    allBatches = allBatches.filter((b: any) => {
+                        const title = (b.batchName || b.batch_name || b.name || b.title || b.courseName || '').toLowerCase();
+                        const instructor = (b.byName || b.instructorName || b.instructor || b.teacher || b.teacherName || b.facultyName || '').toLowerCase();
+                        return title.includes(term) || instructor.includes(term);
+                    });
                 }
 
                 const normalizedBatches = allBatches;
@@ -150,7 +191,7 @@ export async function GET(request: Request) {
                         title: batch.batchName || batch.batch_name || batch.name || batch.title || batch.courseName || 'Untitled',
                         description: batch.description || batch.desc || batch.details || '',
                         instructor: batch.byName || batch.instructorName || batch.instructor || batch.teacher || batch.teacherName || batch.teacher_name || batch.facultyName || 'VidyaX',
-                        price: String(batch.feeAmount || batch.fee || batch.price || batch.amount || batch.originalBatchPrice || '0'),
+                        price: String(batch.feeAmount || batch.fee || batch.price || batch.batchPrice || batch.amount || batch.originalBatchPrice || '0'),
                         status: batch.status || (batch.isActive !== false ? 'LIVE' : 'DRAFT'),
                         bannerImage: imageUrl,
                         appId: appId,
