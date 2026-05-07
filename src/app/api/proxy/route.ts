@@ -324,7 +324,7 @@ export async function GET(request: Request) {
                     }
                 }
 
-                extractedData = extractedData.filter(item => {
+                extractedData = extractedData.filter((item: any) => {
                     if (item.type === 'folder') return false; // Ignore sub-folders inside chapters
                     if (!item.data) return false;
                     const fileType = item.data.file_type || item.data.content_type;
@@ -334,7 +334,7 @@ export async function GET(request: Request) {
                     if (contentType === 'dpp') return fileType === 3 || item.type === 'test';
                     if (contentType === 'modules') return fileType === 1 || item.type === 'pdf';
                     return true;
-                }).map(item => {
+                }).map((item: any) => {
                     let url = item.data.file_url || '';
                     if (item.data.download_urls && typeof item.data.download_urls === 'string') {
                         try {
