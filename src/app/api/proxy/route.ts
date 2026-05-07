@@ -352,6 +352,17 @@ export async function GET(request: Request) {
                 });
             }
 
+            // Handle Next Toppers video details mapping
+            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'videoDetails' && extractedData) {
+                const fileUrl = extractedData.file_url || extractedData.url || '';
+                
+                // Construct format expected by Flutter VideoService
+                extractedData = {
+                    hls: { url: fileUrl },
+                    dash: { url: '', drmDetails: { keys: [] } }
+                };
+            }
+
             // ── Cache the successful response (fire and forget) ──
             setCachedResponse(cacheKey, resolvedUrl, extractedData);
 
