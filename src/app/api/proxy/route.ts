@@ -311,7 +311,7 @@ export async function GET(request: Request) {
                             };
                             const secondRes = await fetch(route.url, {
                                 method: route.method,
-                                headers: newHeaders,
+                                headers: normalizedHeaders,
                                 body: JSON.stringify(secondPayload)
                             });
                             const secondData = await secondRes.json();
