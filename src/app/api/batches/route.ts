@@ -198,7 +198,7 @@ export async function GET(request: Request) {
                         '';
 
                     return {
-                        id: batch._id || batch.id || batch.batchId || batch.slug || `ext-${index}`,
+                        id: batch.batchId || batch._id || batch.id || batch.slug || `ext-${index}`,
                         title: batch.batchName || batch.batch_name || batch.name || batch.title || batch.courseName || 'Untitled',
                         description: batch.description || batch.desc || batch.details || '',
                         instructor: batch.byName || batch.instructorName || batch.instructor || batch.teacher || batch.teacherName || batch.teacher_name || batch.facultyName || 'VidyaX',
@@ -207,7 +207,7 @@ export async function GET(request: Request) {
                         bannerImage: imageUrl,
                         appId: appId,
                         source: 'external',
-                        externalId: batch._id || batch.id || batch.batchId || '',
+                        externalId: batch.batchId || batch._id || batch.id || '',
                         slug: batch.slug || batch.batchSlug || '',
                         language: batch.language || batch.medium || '',
                         classInfo: batch.class || batch.classInfo || batch.className || '',
