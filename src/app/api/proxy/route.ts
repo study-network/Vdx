@@ -309,8 +309,8 @@ export async function GET(request: Request) {
                                 parent_course_id: '0',
                                 is_free: ''
                             };
-                            const secondRes = await fetch(configRoute.url, {
-                                method: configRoute.method,
+                            const secondRes = await fetch(route.url, {
+                                method: route.method,
                                 headers: newHeaders,
                                 body: JSON.stringify(secondPayload)
                             });
