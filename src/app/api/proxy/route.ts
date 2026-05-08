@@ -150,7 +150,7 @@ export async function GET(request: Request) {
         let fetchOptions: RequestInit = {
             method: route.method || 'GET',
             headers: normalizedHeaders,
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(30000),
         };
 
         if (route.method === 'POST') {
