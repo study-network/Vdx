@@ -3,6 +3,7 @@ import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
 import { autoDecrypt } from '@/lib/decrypt';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { resolvePwThor } from '@/lib/pw-thor-resolver';
 
 /**
  * Combined Video URL Details API
@@ -134,6 +135,8 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url);
         const batchId = sanitizeParam(searchParams.get('batchId'));
         const childId = sanitizeParam(searchParams.get('childId'));
+        const subjectId = sanitizeParam(searchParams.get('subjectId')) || 'default';
+        const firebaseUid = sanitizeParam(searchParams.get('firebaseUid'));
 
         if (!batchId || !childId) {
             return NextResponse.json(
@@ -142,7 +145,21 @@ export async function GET(request: Request) {
             );
         }
 
-        console.log(`[get-url-details] Starting: batch=${batchId}, child=${childId}`);
+        console.log(`[get-url-details] Starting: batch=${batchId}, child=${childId}, uid=${firebaseUid || 'none'}`);
+
+        // ── Priority: PW Thor Direct (per-user tokens) ──
+        // Only attempted when user has a PW account linked (firebaseUid present)
+        if (firebaseUid) {
+            try {
+                const pwResult = await resolvePwThor(batchId, childId, subjectId, firebaseUid);
+                if (pwResult) {
+                    console.log(`[get-url-details] PW Thor direct succeeded ✅`);
+                    return NextResponse.json(pwResult);
+                }
+            } catch (pwError: any) {
+                console.warn(`[get-url-details] PW Thor direct failed: ${pwError.message}`);
+            }
+        }
 
         // ── Primary: Our 3-step upstream chain ──
         try {
