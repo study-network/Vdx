@@ -50,7 +50,8 @@ export async function GET(request: Request) {
                 r.key === 'batches' ||
                 r.key === 'Batches List' ||
                 r.key === 'batchesList' ||
-                (r.key || '').toLowerCase().includes('batch')
+                r.key === 'batchList' ||
+                r.key === 'allBatches'
             );
         }
 
