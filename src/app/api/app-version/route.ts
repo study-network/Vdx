@@ -1,36 +1,37 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { securedHandler } from '@/lib/api-auth';
 
 // GET: Check latest app version info
-export async function GET() {
-    try {
-        const { data, error } = await supabaseAdmin
-            .from('app_version')
-            .select('*')
-            .eq('app', 'vidyax')
-            .maybeSingle();
+export async function GET(request: Request) {
+    return securedHandler(request, async () => {
+        try {
+            const { data, error } = await supabaseAdmin
+                .from('app_version')
+                .select('*')
+                .eq('app', 'vidyax')
+                .maybeSingle();
 
-        if (error) throw error;
+            if (error) throw error;
 
-        return NextResponse.json({
-            success: true,
-            data: data ?? {
-                latestVersion: '1.0.0',
-                forceUpdate: false,
-                downloadUrl: '',
-                features: [],
-                message: '',
-            },
-        });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
+            return NextResponse.json({
+                success: true,
+                data: data ?? {
+                    latestVersion: '1.0.0',
+                    forceUpdate: false,
+                    downloadUrl: '',
+                    features: [],
+                    message: '',
+                },
+            });
+        } catch (error: any) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        }
+    });
 }
 
 // PATCH: Update version info from admin
 export async function PATCH(request: Request) {
-    try {
-        const body = await request.json();
 
         const payload = {
             app: 'vidyax',

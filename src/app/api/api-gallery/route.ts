@@ -4,71 +4,74 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 // GET: List all saved APIs (with optional tag filter)
 export async function GET(request: Request) {
     try {
-        const { searchParams } = new URL(request.url);
-        const tag = searchParams.get('tag');
+    return securedHandler(request, async () => {
+        try {
+            const { searchParams } = new URL(request.url);
+            const tag = searchParams.get('tag');
 
-        let query = supabaseAdmin
-            .from('api_gallery')
-            .select('*')
-            .order('created_at', { ascending: false });
+            let query = supabaseAdmin
+                .from('api_gallery')
+                .select('*')
+                .order('created_at', { ascending: false });
 
-        if (tag) {
-            query = query.contains('tags', [tag]);
+            if (tag) {
+                query = query.contains('tags', [tag]);
+            }
+
+            const { data, error } = await query;
+            if (error) throw error;
+            return NextResponse.json({ success: true, data: data || [] });
+        } catch (error: any) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-
-        const { data, error } = await query;
-        if (error) throw error;
-        return NextResponse.json({ success: true, data: data || [] });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
+    }, { adminOnly: true });
 }
 
 // POST: Add a new API to the gallery
 export async function POST(request: Request) {
-    try {
-        const body = await request.json();
-        const name = body.name?.toString()?.trim();
-        const url = body.url?.toString()?.trim();
+    return securedHandler(request, async () => {
+        try {
+            const body = await request.json();
+            const name = body.name?.toString()?.trim();
+            const url = body.url?.toString()?.trim();
 
-        if (!name || !url) {
-            return NextResponse.json({ success: false, error: 'name and url are required' }, { status: 400 });
+            if (!name || !url) {
+                return NextResponse.json({ success: false, error: 'name and url are required' }, { status: 400 });
+            }
+
+            // Validate URL format
+            try { new URL(url); } catch {
+                return NextResponse.json({ success: false, error: 'Invalid url format' }, { status: 400 });
+            }
+
+            const { data, error } = await supabaseAdmin
+                .from('api_gallery')
+                .insert({
+                    name,
+                    url,
+                    method: body.method || 'GET',
+                    tags: body.tags || [],
+                    auth_type: body.auth_type || 'none',
+                    auth_config: body.auth_config || {},
+                    headers: body.headers || {},
+                    request_body: body.request_body || null,
+                    is_encrypted: body.is_encrypted || false,
+                    response_format: body.response_format || 'json',
+                    description: body.description || '',
+                })
+                .select()
+                .single();
+
+            if (error) throw error;
+            return NextResponse.json({ success: true, data }, { status: 201 });
+        } catch (error: any) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-
-        // Validate URL format
-        try { new URL(url); } catch {
-            return NextResponse.json({ success: false, error: 'Invalid url format' }, { status: 400 });
-        }
-
-        const { data, error } = await supabaseAdmin
-            .from('api_gallery')
-            .insert({
-                name,
-                url,
-                method: body.method || 'GET',
-                tags: body.tags || [],
-                auth_type: body.auth_type || 'none',
-                auth_config: body.auth_config || {},
-                headers: body.headers || {},
-                request_body: body.request_body || null,
-                is_encrypted: body.is_encrypted || false,
-                response_format: body.response_format || 'json',
-                description: body.description || '',
-            })
-            .select()
-            .single();
-
-        if (error) throw error;
-        return NextResponse.json({ success: true, data }, { status: 201 });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
+    }, { adminOnly: true });
 }
 
 // PUT: Update an API entry or save test results
 export async function PUT(request: Request) {
-    try {
-        const body = await request.json();
         const id = body.id?.toString()?.trim();
         if (!id) {
             return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });

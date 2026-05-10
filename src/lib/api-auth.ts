@@ -1,24 +1,45 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { createClient } from '@supabase/supabase-js';
 import { checkRateLimit, API_RATE_LIMIT, type RateLimitConfig } from './rate-limiter';
 
 const API_KEY = process.env.API_SECRET_KEY || '';
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase());
 
 /**
  * Validate API key from request headers.
- * Returns null if valid, or a NextResponse error if invalid.
+ * Returns true if valid, false otherwise.
  */
-export function validateApiKey(request: Request): NextResponse | null {
-  // Skip validation in development
-  if (process.env.NODE_ENV === 'development' && !API_KEY) return null;
-
+export function isApiKeyValid(request: Request): boolean {
+  if (process.env.NODE_ENV === 'development' && !API_KEY) return true;
   const key = request.headers.get('x-api-key') || '';
-  if (!key || key !== API_KEY) {
-    return NextResponse.json(
-      { success: false, error: 'Unauthorized' },
-      { status: 401 }
-    );
+  return key === API_KEY;
+}
+
+/**
+ * Verify if the request comes from an authorized admin session.
+ */
+export async function isAdminSession(): Promise<boolean> {
+  try {
+    const cookieStore = cookies();
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    
+    // Attempt to get token from standard Supabase cookie names
+    const authToken = cookieStore.get('sb-auth-token')?.value
+      || cookieStore.get(`sb-${SUPABASE_URL.split('//')[1]?.split('.')[0]}-auth-token`)?.value;
+
+    if (!authToken) return false;
+
+    const { data: { user }, error } = await supabase.auth.getUser(authToken);
+    if (error || !user) return false;
+
+    const userEmail = user.email?.toLowerCase() || '';
+    return ADMIN_EMAILS.includes(userEmail);
+  } catch (error) {
+    return false;
   }
-  return null;
 }
 
 /**
@@ -52,7 +73,6 @@ export function applyRateLimit(
 
 /**
  * Sanitize a string to prevent XSS/injection.
- * Strips HTML tags and limits length.
  */
 export function sanitize(input: string | null | undefined, maxLength = 500): string {
   if (!input) return '';
@@ -64,11 +84,10 @@ export function sanitize(input: string | null | undefined, maxLength = 500): str
 }
 
 /**
- * Sanitize a query parameter value — lightweight, preserves URLs
+ * Sanitize a query parameter value
  */
 export function sanitizeParam(value: string | null): string {
   if (!value) return '';
-  // Only block script injection attempts, preserve normal URL chars
   return value
     .replace(/<script[^>]*>.*?<\/script>/gi, '')
     .replace(/javascript:/gi, '')
@@ -79,20 +98,31 @@ export function sanitizeParam(value: string | null): string {
 
 /**
  * Standard secured API handler wrapper.
- * Validates API key + applies rate limiting before running the handler.
+ * Validates API key OR Admin Session + applies rate limiting.
  */
 export async function securedHandler(
   request: Request,
   handler: () => Promise<NextResponse>,
-  rateConfig?: RateLimitConfig
+  options: { rateConfig?: RateLimitConfig; adminOnly?: boolean } = {}
 ): Promise<NextResponse> {
   // 1. Rate limit
-  const rateLimitError = applyRateLimit(request, rateConfig);
+  const rateLimitError = applyRateLimit(request, options.rateConfig);
   if (rateLimitError) return rateLimitError;
 
-  // 2. API key
-  const authError = validateApiKey(request);
-  if (authError) return authError;
+  // 2. Authentication
+  const hasValidApiKey = isApiKeyValid(request);
+  const hasValidAdminSession = await isAdminSession();
+
+  const isAuthorized = options.adminOnly 
+    ? hasValidAdminSession 
+    : (hasValidApiKey || hasValidAdminSession);
+
+  if (!isAuthorized) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized. Valid API Key or Admin session required.' },
+      { status: 401 }
+    );
+  }
 
   // 3. Run handler
   try {

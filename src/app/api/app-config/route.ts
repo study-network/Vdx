@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { securedHandler } from '@/lib/api-auth';
 
-// GET: Fetch all config key-value pairs
+// GET: Fetch all config key-value pairs (Public for app)
 export async function GET() {
     try {
         const { data, error } = await supabaseAdmin.from('app_config').select('*');
         if (error) throw error;
 
-        // Convert array of {key, value} to a single object
         const config: Record<string, string> = {};
         for (const row of data || []) {
             config[row.key] = row.value;
@@ -19,25 +19,26 @@ export async function GET() {
     }
 }
 
-// PATCH: Update one or more config keys
+// PATCH: Update one or more config keys (Admin only)
 export async function PATCH(request: Request) {
-    try {
-        const body = await request.json();
-        // body = { key: value, key2: value2, ... }
+    return securedHandler(request, async () => {
+        try {
+            const body = await request.json();
 
-        const updates = Object.entries(body).map(([key, value]) =>
-            supabaseAdmin.from('app_config').upsert(
-                { key, value: String(value), updatedAt: new Date().toISOString() },
-                { onConflict: 'key' }
-            )
-        );
+            const updates = Object.entries(body).map(([key, value]) =>
+                supabaseAdmin.from('app_config').upsert(
+                    { key, value: String(value), updatedAt: new Date().toISOString() },
+                    { onConflict: 'key' }
+                )
+            );
 
-        const results = await Promise.all(updates);
-        const failed = results.find((r) => r.error);
-        if (failed?.error) throw failed.error;
+            const results = await Promise.all(updates);
+            const failed = results.find((r) => r.error);
+            if (failed?.error) throw failed.error;
 
-        return NextResponse.json({ success: true });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
+            return NextResponse.json({ success: true });
+        } catch (error: any) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        }
+    }, { adminOnly: true });
 }

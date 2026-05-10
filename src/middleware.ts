@@ -69,8 +69,17 @@ export async function middleware(request: NextRequest) {
     }
 
     // Check if user's email is in the admin whitelist
-    const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase());
-    if (adminEmails.length > 0 && adminEmails[0] !== '' && !adminEmails.includes(user.email?.toLowerCase() || '')) {
+    const adminEmailsRaw = process.env.ADMIN_EMAILS || '';
+    if (!adminEmailsRaw) {
+      console.error('[Auth] ADMIN_EMAILS environment variable is not set. Blocking access for safety.');
+      return NextResponse.redirect(new URL('/login?error=unconfigured', request.url));
+    }
+
+    const adminEmails = adminEmailsRaw.split(',').map(e => e.trim().toLowerCase());
+    const userEmail = user.email?.toLowerCase() || '';
+
+    if (!adminEmails.includes(userEmail)) {
+      console.warn(`[Auth] Unauthorized access attempt by ${userEmail}`);
       return NextResponse.redirect(new URL('/login?error=unauthorized', request.url));
     }
   } catch {
