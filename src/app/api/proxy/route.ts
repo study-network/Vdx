@@ -8,6 +8,16 @@ import { decryptData } from '@/lib/decrypt';
 import { getUpstreamBaseUrl } from '@/lib/upstream';
 import { createHash } from 'crypto';
 
+// Apps that use the course.nexttoppers.com / test.nexttoppers.com API platform
+// Both Next Toppers and Mission Jeet share this same upstream API structure
+const NEXTTOPPERS_PLATFORM_APPS = new Set([
+    'e8716e0c-290b-4865-b702-80e6e990c24b', // Next Toppers
+    '50673b36-e9ed-405c-aee0-0bcf6b2970af', // Mission Jeet
+]);
+function isNextToppersPlatform(appId: string): boolean {
+    return NEXTTOPPERS_PLATFORM_APPS.has(appId);
+}
+
 // ── Cache helpers ──────────────────────────────────────
 function makeCacheKey(appId: string, routeKey: string, params: URLSearchParams): string {
     const relevant: string[] = [];
@@ -116,8 +126,8 @@ export async function GET(request: Request) {
             }
         }
 
-        // Next Toppers special ID mapping
-        if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b') {
+        // Next Toppers platform special ID mapping (UUID → numeric)
+        if (isNextToppersPlatform(appId)) {
             const batchId = searchParams.get('batch_id') || searchParams.get('BatchId');
             if (batchId && batchId.startsWith('00000000-0000-0000-0000-')) {
                 const numericId = parseInt(batchId.split('-').pop() || '0', 10).toString();
@@ -229,7 +239,7 @@ export async function GET(request: Request) {
             else extractedData = externalData;
 
             // Map entity_id to id for Next Toppers Subjects
-            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'subjects' && Array.isArray(extractedData)) {
+            if (isNextToppersPlatform(appId) && routeKey === 'subjects' && Array.isArray(extractedData)) {
                 extractedData = extractedData.map(item => {
                     let lectureCount = 0;
                     if (item.data && item.data.content_counts && item.data.content_counts.video) {
@@ -246,7 +256,7 @@ export async function GET(request: Request) {
             }
 
             // Map entity_id to id for Next Toppers Chapters
-            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'chapters' && Array.isArray(extractedData)) {
+            if (isNextToppersPlatform(appId) && routeKey === 'chapters' && Array.isArray(extractedData)) {
                 const hasFiles = extractedData.some(item => item.type === 'file' || item.type === 'video' || item.type === 'pdf' || item.type === 'test');
                 const hasFolders = extractedData.some(item => item.type === 'folder');
                 
@@ -277,7 +287,7 @@ export async function GET(request: Request) {
             }
 
             // Handle Next Toppers chapter details (filtering & mapping videos, notes, dpp)
-            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'chapterDetails' && Array.isArray(extractedData)) {
+            if (isNextToppersPlatform(appId) && routeKey === 'chapterDetails' && Array.isArray(extractedData)) {
                 const contentType = searchParams.get('contentType');
 
                 // If the response contains sub-folders (e.g. "Lectures", "Notes"), fetch the contents of the matching one!
@@ -357,7 +367,7 @@ export async function GET(request: Request) {
             }
 
             // Handle Next Toppers video details mapping
-            if (appId === 'e8716e0c-290b-4865-b702-80e6e990c24b' && routeKey === 'videoDetails' && extractedData) {
+            if (isNextToppersPlatform(appId) && routeKey === 'videoDetails' && extractedData) {
                 const fileUrl = extractedData.file_url || extractedData.url || '';
                 
                 // Construct format expected by Flutter VideoService
