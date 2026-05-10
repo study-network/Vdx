@@ -32,27 +32,30 @@ export async function GET(request: Request) {
 
 // PATCH: Update version info from admin
 export async function PATCH(request: Request) {
+    return securedHandler(request, async () => {
+        try {
+            const body = await request.json();
+            const payload = {
+                app: 'vidyax',
+                latestVersion: body.latestVersion,
+                forceUpdate: body.forceUpdate ?? false,
+                downloadUrl: body.downloadUrl ?? '',
+                features: body.features ?? [],
+                message: body.message ?? '',
+                updatedAt: new Date().toISOString(),
+            };
 
-        const payload = {
-            app: 'vidyax',
-            latestVersion: body.latestVersion,
-            forceUpdate: body.forceUpdate ?? false,
-            downloadUrl: body.downloadUrl ?? '',
-            features: body.features ?? [],
-            message: body.message ?? '',
-            updatedAt: new Date().toISOString(),
-        };
+            const { data, error } = await supabaseAdmin
+                .from('app_version')
+                .upsert(payload, { onConflict: 'app' })
+                .select()
+                .single();
 
-        const { data, error } = await supabaseAdmin
-            .from('app_version')
-            .upsert(payload, { onConflict: 'app' })
-            .select()
-            .single();
+            if (error) throw error;
 
-        if (error) throw error;
-
-        return NextResponse.json({ success: true, data });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
+            return NextResponse.json({ success: true, data });
+        } catch (error: any) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        }
+    }, { adminOnly: true });
 }
