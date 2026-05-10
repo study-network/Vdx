@@ -4,6 +4,7 @@ export const fetchCache = 'force-no-store';
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { autoDecrypt } from '@/lib/decrypt';
+import { securedHandler } from '@/lib/api-auth';
 
 // GET: Fetch batches - either from our DB or proxied from an external API
 export async function GET(request: Request) {
