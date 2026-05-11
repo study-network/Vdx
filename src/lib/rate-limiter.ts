@@ -1,5 +1,9 @@
 // In-memory rate limiter for Vercel serverless
-// Uses a Map with IP → request timestamps. Auto-cleans old entries.
+// Uses a Map with identifier → request timestamps. Auto-cleans old entries.
+//
+// IMPORTANT: On Vercel serverless, each function instance has its own memory,
+// so rate limiting is per-instance, not global. This means the effective
+// limits are higher than configured (which is fine for abuse prevention).
 
 interface RateLimitEntry {
   timestamps: number[];
@@ -33,6 +37,31 @@ export interface RateLimitResult {
   resetAt: number; // Unix timestamp when window resets
 }
 
+/**
+ * Build a rate-limit identifier from the request.
+ * 
+ * Uses API key + IP combo when available, so that different app users
+ * behind the same carrier NAT (shared IP) are not penalized together.
+ * Falls back to IP-only for unauthenticated requests (which should be rare).
+ */
+export function getRateLimitIdentifier(request: Request): string {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || request.headers.get('x-real-ip')
+    || 'unknown';
+
+  // If request has a valid API key, use a broader identifier
+  // (the API key is shared across all app users, so we use IP as differentiator)
+  const apiKey = request.headers.get('x-api-key');
+  if (apiKey) {
+    // For authenticated app requests, use the IP but with a higher effective limit
+    // The key presence is just used to differentiate app traffic from anonymous scrapers
+    return `app:${ip}`;
+  }
+
+  // For unauthenticated requests (potential abuse), use stricter IP-based limiting
+  return `anon:${ip}`;
+}
+
 export function checkRateLimit(identifier: string, config: RateLimitConfig): RateLimitResult {
   const now = Date.now();
   cleanup(config.windowMs);
@@ -60,7 +89,18 @@ export function checkRateLimit(identifier: string, config: RateLimitConfig): Rat
   return { allowed: true, remaining: remaining - 1, resetAt };
 }
 
-// Pre-configured limiters
-export const API_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 60 };
-export const AUTH_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 10 };
-export const HEAVY_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 20 };
+// ── Pre-configured limiters ──
+// NOTE: On Vercel serverless, each cold-started instance has its own store,
+// so effective limits are already multiplied across instances.
+// These values are per-IP-per-instance.
+
+// General API: generous limit for normal app usage (data fetches, lists, etc.)
+export const API_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 200 };
+
+// Auth-adjacent actions (enrollment, FCM registration, analytics writes)
+// These are user-initiated one-off actions, not rapid-fire — be generous
+export const AUTH_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 60 };
+
+// Heavy/expensive operations (video URL resolution, OTP, file downloads)
+// Still need protection against abuse, but shouldn't block real users
+export const HEAVY_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 40 };

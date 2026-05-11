@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
-import { checkRateLimit, API_RATE_LIMIT, type RateLimitConfig } from './rate-limiter';
+import { checkRateLimit, getRateLimitIdentifier, API_RATE_LIMIT, type RateLimitConfig } from './rate-limiter';
 
 const API_KEY = process.env.API_SECRET_KEY || '';
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -50,11 +50,8 @@ export function applyRateLimit(
   request: Request,
   config: RateLimitConfig = API_RATE_LIMIT
 ): NextResponse | null {
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')
-    || 'unknown';
-
-  const result = checkRateLimit(ip, config);
+  const identifier = getRateLimitIdentifier(request);
+  const result = checkRateLimit(identifier, config);
 
   if (!result.allowed) {
     return NextResponse.json(
