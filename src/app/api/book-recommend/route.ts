@@ -81,6 +81,11 @@ export async function GET(request: Request) {
             ? books.filter((b: any) => b['class'] === userClass && b.category !== userCategory).slice(0, 10)
             : [];
 
+        // 7. "Strict Category + Class"
+        const categoryClassBooks = (userClass && userCategory)
+            ? books.filter((b: any) => b['class'] === userClass && b.category === userCategory).slice(0, 20)
+            : [];
+
         return NextResponse.json({
             success: true,
             data: {
@@ -90,6 +95,7 @@ export async function GET(request: Request) {
                 newEdition,
                 oldEdition,
                 moreForClass,
+                categoryClassBooks,
                 userClass,
                 userCategory,
             },
