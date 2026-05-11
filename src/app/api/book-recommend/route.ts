@@ -51,11 +51,11 @@ export async function GET(request: Request) {
 
         // ── Build recommendation sections ──
 
-        // 1. "For You" — matches user's class + category
+        // 1. "For You" — strictly matches user's class AND category
         const forYou = books.filter((b: any) => {
             const matchClass = userClass && b['class'] === userClass;
             const matchCategory = userCategory && b.category === userCategory;
-            return matchClass || matchCategory;
+            return matchClass && matchCategory;
         }).slice(0, 10);
 
         // 2. "Popular" — sorted by downloads
@@ -81,11 +81,6 @@ export async function GET(request: Request) {
             ? books.filter((b: any) => b['class'] === userClass && b.category !== userCategory).slice(0, 10)
             : [];
 
-        // 7. "Strict Category + Class"
-        const categoryClassBooks = (userClass && userCategory)
-            ? books.filter((b: any) => b['class'] === userClass && b.category === userCategory).slice(0, 20)
-            : [];
-
         return NextResponse.json({
             success: true,
             data: {
@@ -95,7 +90,6 @@ export async function GET(request: Request) {
                 newEdition,
                 oldEdition,
                 moreForClass,
-                categoryClassBooks,
                 userClass,
                 userCategory,
             },
