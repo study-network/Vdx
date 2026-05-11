@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { securedHandler, sanitize } from '@/lib/api-auth';
+import { AUTH_RATE_LIMIT } from '@/lib/rate-limiter';
 
 const PW_THOR_BASE = 'https://pwthor.live/api';
 
@@ -52,5 +53,5 @@ export async function POST(request: Request) {
                 { status: 502 }
             );
         }
-    });
+    }, { rateConfig: AUTH_RATE_LIMIT });
 }
