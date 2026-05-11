@@ -189,5 +189,5 @@ export async function GET(request: Request) {
             },
         });
 
-    }, HEAVY_RATE_LIMIT);
+    }, { rateConfig: HEAVY_RATE_LIMIT });
 }

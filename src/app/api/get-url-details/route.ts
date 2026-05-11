@@ -182,5 +182,5 @@ export async function GET(request: Request) {
                 { status: 502 }
             );
         }
-    }, HEAVY_RATE_LIMIT);
+    }, { rateConfig: HEAVY_RATE_LIMIT });
 }

@@ -30,5 +30,5 @@ export async function GET(request: Request) {
         data = await autoDecrypt(data);
 
         return NextResponse.json(data);
-    }, HEAVY_RATE_LIMIT);
+    }, { rateConfig: HEAVY_RATE_LIMIT });
 }

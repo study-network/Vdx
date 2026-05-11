@@ -77,5 +77,5 @@ export async function GET(request: Request) {
         }
 
         return NextResponse.json(data);
-    }, HEAVY_RATE_LIMIT);
+    }, { rateConfig: HEAVY_RATE_LIMIT });
 }
