@@ -30,5 +30,5 @@ export async function POST(request: Request) {
         } catch (error: any) {
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-    }, { rateLimit: AUTH_RATE_LIMIT });
+    }, { rateConfig: AUTH_RATE_LIMIT });
 }
