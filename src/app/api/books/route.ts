@@ -7,6 +7,22 @@ export async function GET(request: Request) {
     return securedHandler(request, async () => {
         const { searchParams } = new URL(request.url);
         const statusFilter = searchParams.get('status');
+        const bookId = searchParams.get('bookId');
+
+        // Single book detail mode
+        if (bookId) {
+            try {
+                const { data: book, error } = await supabaseAdmin
+                    .from('books')
+                    .select('*')
+                    .eq('id', bookId)
+                    .single();
+                if (error) throw error;
+                return NextResponse.json({ success: true, data: book });
+            } catch (error: any) {
+                return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+            }
+        }
 
         // If requesting admin-only views, check for admin session
         if (statusFilter === 'all' || statusFilter === 'pending') {
