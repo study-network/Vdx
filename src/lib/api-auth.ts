@@ -23,7 +23,7 @@ export function isApiKeyValid(request: Request): boolean {
  */
 export async function isAdminSession(): Promise<boolean> {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     
     // Attempt to get token from standard Supabase cookie names
