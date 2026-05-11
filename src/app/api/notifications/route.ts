@@ -60,24 +60,22 @@ export async function POST(request: Request) {
     }, { adminOnly: true });
 }
 
-// GET: Fetch notifications (Public)
+// GET: Fetch notifications (PUBLIC - no auth needed)
 export async function GET(request: Request) {
-    return securedHandler(request, async () => {
-        try {
-            const { searchParams } = new URL(request.url);
-            const appId = searchParams.get('appId');
+    try {
+        const { searchParams } = new URL(request.url);
+        const appId = searchParams.get('appId');
 
-            let query = supabaseAdmin.from('notifications').select('*').order('createdAt', { ascending: false });
-            if (appId) query = query.eq('appId', appId);
+        let query = supabaseAdmin.from('notifications').select('*').order('createdAt', { ascending: false });
+        if (appId) query = query.eq('appId', appId);
 
-            const { data: notifications, error } = await query;
-            if (error) throw error;
+        const { data: notifications, error } = await query;
+        if (error) throw error;
 
-            return NextResponse.json({ success: true, data: notifications ?? [] });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-        }
-    });
+        return NextResponse.json({ success: true, data: notifications ?? [] });
+    } catch (error: any) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
 }
 
 // DELETE: Remove a notification by id (Admin only)

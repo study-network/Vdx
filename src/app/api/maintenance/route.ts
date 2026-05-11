@@ -2,30 +2,28 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler } from '@/lib/api-auth';
 
-// GET: Check maintenance status for a section (Public)
+// GET: Check maintenance status for a section (PUBLIC - no auth needed)
 export async function GET(request: Request) {
-    return securedHandler(request, async () => {
-        try {
-            const { searchParams } = new URL(request.url);
-            const section = searchParams.get('section') || 'books';
+    try {
+        const { searchParams } = new URL(request.url);
+        const section = searchParams.get('section') || 'books';
 
-            const { data, error } = await supabaseAdmin
-                .from('maintenance')
-                .select('*')
-                .eq('section', section)
-                .maybeSingle();
+        const { data, error } = await supabaseAdmin
+            .from('maintenance')
+            .select('*')
+            .eq('section', section)
+            .maybeSingle();
 
-            if (error) throw error;
+        if (error) throw error;
 
-            return NextResponse.json({
-                success: true,
-                maintenance: data?.enabled ?? false,
-                message: data?.message || '',
-            });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, maintenance: true, error: error.message }, { status: 500 });
-        }
-    });
+        return NextResponse.json({
+            success: true,
+            maintenance: data?.enabled ?? false,
+            message: data?.message || '',
+        });
+    } catch (error: any) {
+        return NextResponse.json({ success: false, maintenance: true, error: error.message }, { status: 500 });
+    }
 }
 
 // PATCH: Toggle maintenance mode (Admin only)
