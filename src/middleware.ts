@@ -7,16 +7,8 @@ const PUBLIC_ROUTES = ['/login', '/api/'];
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // API routes: add security headers only (auth handled per-route by securedHandler)
+  // API routes: add security headers + CORS (auth handled per-route by securedHandler)
   if (pathname.startsWith('/api/')) {
-    const response = NextResponse.next();
-    // Security headers
-    response.headers.set('X-Content-Type-Options', 'nosniff');
-    response.headers.set('X-Frame-Options', 'DENY');
-    response.headers.set('X-XSS-Protection', '1; mode=block');
-    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-
     // CORS — allow from app and admin panel origins
     const origin = request.headers.get('origin') || '';
     const allowedOrigins = [
@@ -25,10 +17,31 @@ export async function middleware(request: NextRequest) {
       'http://localhost:8080',
     ].filter(Boolean);
 
-    if (allowedOrigins.includes(origin) || !origin) {
-      response.headers.set('Access-Control-Allow-Origin', origin || '*');
-      response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      response.headers.set('Access-Control-Allow-Headers', 'Content-Type, x-api-key, Authorization');
+    const isAllowed = allowedOrigins.includes(origin) || !origin;
+    const corsHeaders: Record<string, string> = {};
+    if (isAllowed) {
+      corsHeaders['Access-Control-Allow-Origin'] = origin || '*';
+      corsHeaders['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS';
+      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization';
+      corsHeaders['Access-Control-Max-Age'] = '86400';
+    }
+
+    // Handle preflight OPTIONS requests — must return 200 with CORS headers
+    if (request.method === 'OPTIONS') {
+      return new NextResponse(null, { status: 200, headers: corsHeaders });
+    }
+
+    const response = NextResponse.next();
+    // Security headers
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    response.headers.set('X-Frame-Options', 'DENY');
+    response.headers.set('X-XSS-Protection', '1; mode=block');
+    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    // Apply CORS headers to actual response
+    for (const [key, value] of Object.entries(corsHeaders)) {
+      response.headers.set(key, value);
     }
 
     return response;
