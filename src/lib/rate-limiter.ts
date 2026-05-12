@@ -49,6 +49,12 @@ export function getRateLimitIdentifier(request: Request): string {
     || request.headers.get('x-real-ip')
     || 'unknown';
 
+  // Support anonId header for anonymous users (e.g. before login)
+  const anonId = request.headers.get('x-anon-id');
+  if (anonId) {
+    return `device:${anonId}:${ip}`;
+  }
+
   // If request has a valid API key, use a broader identifier
   // (the API key is shared across all app users, so we use IP as differentiator)
   const apiKey = request.headers.get('x-api-key');
@@ -95,12 +101,12 @@ export function checkRateLimit(identifier: string, config: RateLimitConfig): Rat
 // These values are per-IP-per-instance.
 
 // General API: generous limit for normal app usage (data fetches, lists, etc.)
-export const API_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 200 };
+export const API_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 500 };
 
 // Auth-adjacent actions (enrollment, FCM registration, analytics writes)
 // These are user-initiated one-off actions, not rapid-fire — be generous
-export const AUTH_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 60 };
+export const AUTH_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 300 };
 
 // Heavy/expensive operations (video URL resolution, OTP, file downloads)
 // Still need protection against abuse, but shouldn't block real users
-export const HEAVY_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 40 };
+export const HEAVY_RATE_LIMIT: RateLimitConfig = { windowMs: 60_000, maxRequests: 200 };

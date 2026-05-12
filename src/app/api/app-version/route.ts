@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler } from '@/lib/api-auth';
 
+export const dynamic = 'force-dynamic';
+
 // GET: Check latest app version info (PUBLIC — used by Flutter client on startup)
 export async function GET() {
     try {
