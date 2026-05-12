@@ -1,16 +1,17 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { rateLimiter } from '@/lib/rate-limiter';
+import { checkRateLimit, getRateLimitIdentifier, API_RATE_LIMIT } from '@/lib/rate-limiter';
 
 export async function GET(request: Request) {
     try {
         // Rate limiting
-        const ip = request.headers.get('x-forwarded-for') || 'unknown';
-        const rateLimitResult = rateLimiter.check(ip, 'contributors');
-        if (!rateLimitResult.success) {
+        const identifier = getRateLimitIdentifier(request);
+        const rateLimitResult = checkRateLimit(identifier, API_RATE_LIMIT);
+        if (!rateLimitResult.allowed) {
+            const retryAfter = Math.ceil((rateLimitResult.resetAt - Date.now()) / 1000);
             return NextResponse.json(
-                { success: false, error: 'Too many requests', retryAfter: rateLimitResult.retryAfter },
-                { status: 429, headers: { 'Retry-After': rateLimitResult.retryAfter!.toString() } }
+                { success: false, error: 'Too many requests', retryAfter: retryAfter },
+                { status: 429, headers: { 'Retry-After': retryAfter.toString() } }
             );
         }
 
