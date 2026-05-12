@@ -207,16 +207,22 @@ export async function GET(request: Request) {
                     return NextResponse.json({ success: true, data: cached, source: 'cache', reason: 'upstream_error', routeKey });
                 }
                 const errorText = await externalRes.text();
-                return NextResponse.json({ 
+                const response: any = {
                     success: false, 
                     error: `External API returned ${externalRes.status}`, 
-                    debug: {
+                };
+
+                // Only include debug info in development to avoid leaking secrets/PII in production
+                if (process.env.NODE_ENV === 'development') {
+                    response.debug = {
                         url: resolvedUrl,
                         body: fetchOptions.body,
                         headers: fetchOptions.headers,
                         errorText: errorText.substring(0, 1000)
-                    } 
-                }, { status: 502 });
+                    };
+                }
+
+                return NextResponse.json(response, { status: 502 });
             }
 
             let externalData = await externalRes.json();

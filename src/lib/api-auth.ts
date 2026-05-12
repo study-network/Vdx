@@ -14,8 +14,9 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim
  */
 export function isApiKeyValid(request: Request): boolean {
   if (process.env.NODE_ENV === 'development' && !API_KEY) return true;
-  const key = request.headers.get('x-api-key') || '';
-  return key === API_KEY;
+  if (!API_KEY) return false; // Fail safe: if no key is configured, no key is valid
+  const key = request.headers.get('x-api-key');
+  return !!key && key === API_KEY;
 }
 
 /**
@@ -35,7 +36,10 @@ export async function isAdminSession(): Promise<boolean> {
     const { data: { user }, error } = await supabase.auth.getUser(authToken);
     if (error || !user) return false;
 
-    const userEmail = user.email?.toLowerCase() || '';
+    const userEmail = user.email?.toLowerCase();
+    if (!userEmail || ADMIN_EMAILS.length === 0 || (ADMIN_EMAILS.length === 1 && ADMIN_EMAILS[0] === '')) {
+      return false;
+    }
     return ADMIN_EMAILS.includes(userEmail);
   } catch (error) {
     return false;
@@ -74,8 +78,10 @@ export function applyRateLimit(
 export function sanitize(input: string | null | undefined, maxLength = 500): string {
   if (!input) return '';
   return input
-    .replace(/<[^>]*>/g, '')         // Strip HTML tags
-    .replace(/[<>"'`;(){}]/g, '')    // Remove dangerous chars
+    .replace(/<[^>]*>?/gm, '')       // Strip HTML tags
+    .replace(/[<>"'`;(){}[\]\\]/g, '') // Remove dangerous chars
+    .replace(/javascript:/gi, '')    // Block javascript: pseudo-protocol
+    .replace(/on\w+\s*=/gi, '')      // Block inline event handlers
     .trim()
     .substring(0, maxLength);
 }
@@ -87,8 +93,10 @@ export function sanitizeParam(value: string | null): string {
   if (!value) return '';
   return value
     .replace(/<script[^>]*>.*?<\/script>/gi, '')
+    .replace(/<[^>]*>?/gm, '')
     .replace(/javascript:/gi, '')
     .replace(/on\w+\s*=/gi, '')
+    .replace(/[<>"'`;()]/g, '')      // Added more character stripping for params
     .trim()
     .substring(0, 2000);
 }

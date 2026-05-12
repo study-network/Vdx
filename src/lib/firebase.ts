@@ -4,7 +4,7 @@ import { getAuth } from "firebase/auth";
 import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
-    apiKey: "AIzaSyDpYqvL1f53KJ9w6E2eHFk-9ImnUC-xXfo",
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyDpYqvL1f53KJ9w6E2eHFk-9ImnUC-xXfo",
     authDomain: "vidyax-c06c2.firebaseapp.com",
     projectId: "vidyax-c06c2",
     storageBucket: "vidyax-c06c2.firebasestorage.app",
