@@ -133,10 +133,37 @@ export async function securedHandler(
   try {
     return await handler();
   } catch (error: any) {
-    console.error('[API Error]', error.message);
-    return NextResponse.json(
-      { success: false, error: 'Internal server error' },
-      { status: 500 }
-    );
+    return handleError(error);
   }
+}
+
+/**
+ * Centralized error handler for API routes.
+ * Logs full error server-side, but hides details from client in production.
+ */
+export function handleError(error: any): NextResponse {
+  const message = error.message || 'Unknown error';
+  const stack = error.stack || '';
+
+  console.error('[API Error]', {
+    message,
+    stack,
+    timestamp: new Date().toISOString(),
+  });
+
+  const response: any = {
+    success: false,
+    error: 'Internal server error',
+  };
+
+  // Only leak detailed error info in development
+  if (process.env.NODE_ENV === 'development') {
+    response.debug = {
+      message,
+      stack: stack.split('\n').slice(0, 3).join('\n'), // First 3 lines of stack
+    };
+    response.error = message; // Show real error message in dev
+  }
+
+  return NextResponse.json(response, { status: 500 });
 }

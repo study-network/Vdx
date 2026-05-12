@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { securedHandler, isAdminSession } from '@/lib/api-auth';
+import { securedHandler, isAdminSession, handleError } from '@/lib/api-auth';
 
 // GET: Fetch books (Public/Admin)
 export async function GET(request: Request) {
@@ -11,17 +11,13 @@ export async function GET(request: Request) {
 
         // Single book detail mode
         if (bookId) {
-            try {
-                const { data: book, error } = await supabaseAdmin
-                    .from('books')
-                    .select('*')
-                    .eq('id', bookId)
-                    .single();
-                if (error) throw error;
-                return NextResponse.json({ success: true, data: book });
-            } catch (error: any) {
-                return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-            }
+            const { data: book, error } = await supabaseAdmin
+                .from('books')
+                .select('*')
+                .eq('id', bookId)
+                .single();
+            if (error) return handleError(error);
+            return NextResponse.json({ success: true, data: book });
         }
 
         // If requesting admin-only views, check for admin session
@@ -32,87 +28,71 @@ export async function GET(request: Request) {
             }
         }
 
-        try {
-            let query = supabaseAdmin.from('books').select('*').order('createdAt', { ascending: false });
+        let query = supabaseAdmin.from('books').select('*').order('createdAt', { ascending: false });
 
-            if (statusFilter === 'all') {
-                // Admin: return everything
-            } else if (statusFilter === 'pending') {
-                query = query.eq('status', 'pending');
-            } else {
-                // Default: only approved books for the app
-                query = query.eq('status', 'approved');
-            }
-
-            const { data: books, error } = await query;
-            if (error) throw error;
-
-            return NextResponse.json({ success: true, count: books?.length || 0, data: books });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        if (statusFilter === 'all') {
+            // Admin: return everything
+        } else if (statusFilter === 'pending') {
+            query = query.eq('status', 'pending');
+        } else {
+            // Default: only approved books for the app
+            query = query.eq('status', 'approved');
         }
+
+        const { data: books, error } = await query;
+        if (error) throw error;
+
+        return NextResponse.json({ success: true, count: books?.length || 0, data: books });
     });
 }
 
 // POST: Add a new book (Public/Admin)
 export async function POST(request: Request) {
     return securedHandler(request, async () => {
-        try {
-            const data = await request.json();
+        const data = await request.json();
 
-            if (!data.title || !data.author) {
-                return NextResponse.json({ success: false, error: 'Title and author are required' }, { status: 400 });
-            }
-
-            const source = data.source || 'admin';
-            const status = source === 'user' ? 'pending' : 'approved';
-
-            const { source: _, ...insertData } = data;
-            insertData.status = status;
-
-            const { data: newDoc, error } = await supabaseAdmin.from('books').insert(insertData).select().single();
-            if (error) throw error;
-
-            return NextResponse.json({ success: true, data: newDoc, status: status }, { status: 201 });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        if (!data.title || !data.author) {
+            return NextResponse.json({ success: false, error: 'Title and author are required' }, { status: 400 });
         }
+
+        const source = data.source || 'admin';
+        const status = source === 'user' ? 'pending' : 'approved';
+
+        const { source: _, ...insertData } = data;
+        insertData.status = status;
+
+        const { data: newDoc, error } = await supabaseAdmin.from('books').insert(insertData).select().single();
+        if (error) throw error;
+
+        return NextResponse.json({ success: true, data: newDoc, status: status }, { status: 201 });
     });
 }
 
 // DELETE: Remove a book by id (Admin only)
 export async function DELETE(request: Request) {
     return securedHandler(request, async () => {
-        try {
-            const { searchParams } = new URL(request.url);
-            const id = searchParams.get('id');
-            if (!id) return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
+        const { searchParams } = new URL(request.url);
+        const id = searchParams.get('id');
+        if (!id) return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
 
-            const { error } = await supabaseAdmin.from('books').delete().eq('id', id);
-            if (error) throw error;
+        const { error } = await supabaseAdmin.from('books').delete().eq('id', id);
+        if (error) throw error;
 
-            return NextResponse.json({ success: true });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-        }
+        return NextResponse.json({ success: true });
     }, { adminOnly: true }); // Only admins can delete
 }
 
 // PATCH: Update a book by id (Admin only)
 export async function PATCH(request: Request) {
     return securedHandler(request, async () => {
-        try {
-            const { searchParams } = new URL(request.url);
-            const id = searchParams.get('id');
-            if (!id) return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
+        const { searchParams } = new URL(request.url);
+        const id = searchParams.get('id');
+        if (!id) return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
 
-            const body = await request.json();
-            const { data: updated, error } = await supabaseAdmin.from('books').update(body).eq('id', id).select().single();
-            if (error) throw error;
+        const body = await request.json();
+        const { data: updated, error } = await supabaseAdmin.from('books').update(body).eq('id', id).select().single();
+        if (error) throw error;
 
-            return NextResponse.json({ success: true, data: updated });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-        }
+        return NextResponse.json({ success: true, data: updated });
     }, { adminOnly: true }); // Only admins can update (approve/edit)
 }
