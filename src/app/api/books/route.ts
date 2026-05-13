@@ -60,6 +60,10 @@ export async function POST(request: Request) {
 
         const { source: _, ...insertData } = data;
         insertData.status = status;
+        // Ensure uploadedBy is never null
+        if (!insertData.uploadedBy) {
+            insertData.uploadedBy = source === 'user' ? 'unknown' : 'admin';
+        }
 
         const { data: newDoc, error } = await supabaseAdmin.from('books').insert(insertData).select().single();
         if (error) throw error;

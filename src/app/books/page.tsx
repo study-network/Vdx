@@ -176,7 +176,7 @@ export default function ManageBooksPage() {
                 const res = await fetch('/api/books', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ...submissionData, source: 'admin' })
+                    body: JSON.stringify({ ...submissionData, source: 'admin', uploadedBy: 'admin' })
                 });
                 const data = await res.json();
                 if (data.success) {
