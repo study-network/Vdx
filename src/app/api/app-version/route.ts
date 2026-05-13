@@ -38,7 +38,7 @@ export async function PATCH(request: Request) {
             const payload = {
                 app: 'vidyax',
                 latestVersion: body.latestVersion,
-                forceUpdate: body.forceUpdate ?? false,
+                forceUpdate: body.forceUpdate === true || body.forceUpdate === 'true',
                 downloadUrl: body.downloadUrl ?? '',
                 features: body.features ?? [],
                 message: body.message ?? '',

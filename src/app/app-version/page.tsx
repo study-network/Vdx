@@ -69,6 +69,16 @@ export default function AppManagerPage() {
                 method: 'PATCH', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ [key]: newVal })
             });
+
+            // Also update app-version if it's forceUpdate to sync both tables
+            if (key === 'forceUpdate') {
+                await fetch('/api/app-version', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ forceUpdate: newVal === 'true' })
+                });
+            }
+
             const data = await res.json();
             if (!data.success) setConfig(prev);
         } catch { setConfig(prev); }
@@ -84,6 +94,7 @@ export default function AppManagerPage() {
                     downloadUrl: config.downloadUrl,
                     features: config.features,
                     message: config.message,
+                    forceUpdate: config.forceUpdate === 'true',
                 }),
             });
             setToast('Version settings saved!');
@@ -107,7 +118,11 @@ export default function AppManagerPage() {
             });
             await fetch('/api/app-version', {
                 method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ latestVersion: newVersion.version, message: newVersion.releaseNotes }),
+                body: JSON.stringify({
+                    latestVersion: newVersion.version,
+                    message: newVersion.releaseNotes,
+                    forceUpdate: newVersion.forceUpdate
+                }),
             });
             setIsRolloutOpen(false);
             setNewVersion({ version: '', buildNumber: '', releaseNotes: '', forceUpdate: false });
