@@ -62,27 +62,26 @@ export async function GET(request: Request) {
                         .eq('appId', appId)
                         .maybeSingle();
 
-                    if (userExp) {
-                        const { count } = await supabaseAdmin
-                            .from('user_exp')
-                            .select('id', { count: 'exact', head: true })
-                            .eq('appId', appId)
-                            .gt('xp', userExp.xp);
+                    const userXp = userExp?.xp || 0;
+                    const { count } = await supabaseAdmin
+                        .from('user_exp')
+                        .select('id', { count: 'exact', head: true })
+                        .eq('appId', appId)
+                        .gt('xp', userXp);
 
-                        const { data: userData } = await supabaseAdmin
-                            .from('users')
-                            .select('name, profilePicture')
-                            .eq('id', userId)
-                            .maybeSingle();
+                    const { data: userData } = await supabaseAdmin
+                        .from('users')
+                        .select('name, profilePicture')
+                        .eq('id', userId)
+                        .maybeSingle();
 
-                        userRank = {
-                            rank: (count || 0) + 1,
-                            userId,
-                            name: userData?.name || 'Student',
-                            profilePicture: userData?.profilePicture || null,
-                            xp: userExp.xp,
-                        };
-                    }
+                    userRank = {
+                        rank: (count || 0) + 1,
+                        userId,
+                        name: userData?.name || 'Student',
+                        profilePicture: userData?.profilePicture || null,
+                        xp: userXp,
+                    };
                 }
             }
 
@@ -138,7 +137,8 @@ export async function GET(request: Request) {
                 const idx = leaderboard.findIndex((l: any) => l.userId === userId);
                 if (idx >= 0) {
                     userRank = leaderboard[idx];
-                } else if (userTotalXp > 0) {
+                } else {
+                    // User not in top N — calculate their global rank
                     const rank = sorted.filter(([, xp]) => xp > userTotalXp).length + 1;
                     const { data: userData } = await supabaseAdmin
                         .from('users')
