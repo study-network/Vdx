@@ -37,6 +37,7 @@ const navSections = [
       { name: 'Manage Apps', path: '/apps', icon: Layers },
       { name: 'Logic Modules', path: '/modules', icon: Puzzle },
       { name: 'Manage Books', path: '/books', icon: Library },
+      { name: 'Categories', path: '/categories', icon: ListFilter },
       { name: 'Test Series', path: '/tests', icon: CheckSquare },
     ],
   },
