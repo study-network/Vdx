@@ -83,6 +83,9 @@ export async function DELETE(request: Request) {
 }
 
 // PATCH: Update a book by id (Admin only)
+// When approving a user-uploaded book, awards 25 EXP to the uploader
+const BOOK_CONTRIBUTION_XP = 25;
+
 export async function PATCH(request: Request) {
     return securedHandler(request, async () => {
         const { searchParams } = new URL(request.url);
@@ -90,9 +93,64 @@ export async function PATCH(request: Request) {
         if (!id) return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
 
         const body = await request.json();
+
+        // If approving, fetch the book first to get the uploader
+        let uploaderId: string | null = null;
+        if (body.status === 'approved') {
+            const { data: existingBook } = await supabaseAdmin
+                .from('books')
+                .select('status, uploadedBy')
+                .eq('id', id)
+                .single();
+
+            // Only award XP if transitioning from non-approved → approved
+            if (existingBook && existingBook.status !== 'approved' && existingBook.uploadedBy) {
+                uploaderId = existingBook.uploadedBy;
+            }
+        }
+
         const { data: updated, error } = await supabaseAdmin.from('books').update(body).eq('id', id).select().single();
         if (error) throw error;
 
-        return NextResponse.json({ success: true, data: updated });
+        // Award EXP to the uploader after successful approval
+        if (uploaderId) {
+            try {
+                const { data: existing } = await supabaseAdmin
+                    .from('user_exp')
+                    .select('id, xp')
+                    .eq('userId', uploaderId)
+                    .eq('appId', 'book-contribution')
+                    .maybeSingle();
+
+                if (existing) {
+                    await supabaseAdmin
+                        .from('user_exp')
+                        .update({
+                            xp: (existing.xp || 0) + BOOK_CONTRIBUTION_XP,
+                            lastUpdated: new Date().toISOString(),
+                        })
+                        .eq('id', existing.id);
+                } else {
+                    await supabaseAdmin
+                        .from('user_exp')
+                        .insert({
+                            userId: uploaderId,
+                            appId: 'book-contribution',
+                            xp: BOOK_CONTRIBUTION_XP,
+                            totalWatchMinutes: 0,
+                            lastUpdated: new Date().toISOString(),
+                        });
+                }
+            } catch (xpError) {
+                console.error('[Books PATCH] Failed to award contribution XP:', xpError);
+                // Don't fail the approval if XP award fails
+            }
+        }
+
+        return NextResponse.json({
+            success: true,
+            data: updated,
+            ...(uploaderId ? { expAwarded: BOOK_CONTRIBUTION_XP, awardedTo: uploaderId } : {}),
+        });
     }, { adminOnly: true }); // Only admins can update (approve/edit)
 }
