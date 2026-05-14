@@ -1,10 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { Library, Search, X, CheckCircle2, Zap, Shield, Globe, Key, Lock, Tag } from 'lucide-react';
+import { Library, Search, X, CheckCircle2, Zap, Shield, Lock } from 'lucide-react';
 
 interface ApiEntry {
     id: string; name: string; url: string; method: string; tags: string[];
-    auth_type: string; auth_config: any; headers: any; request_body: any;
+    auth_type: string; auth_config: Record<string, unknown> | null; headers: Record<string, string> | null; request_body: Record<string, unknown> | string | null;
     is_encrypted: boolean; last_test_status: string | null;
     last_test_latency_ms: number | null;
 }
