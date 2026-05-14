@@ -163,20 +163,25 @@ export async function GET() {
             .insert(logEntries);
 
         // 6. Also update connectors with latest health status
-        for (const r of results) {
-            const connector = (connectors || []).find(
-                (c) => c.name === r.name
-            );
-            if (connector) {
-                void supabaseAdmin
-                    .from('api_connectors')
-                    .update({
-                        last_health_check: r.checkedAt,
-                        last_health_status: r.status,
-                    })
-                    .eq('slug', connector.slug);
-            }
-        }
+        const updatePromises = results
+            .map((r) => {
+                const connector = (connectors || []).find(
+                    (c) => c.name === r.name
+                );
+                if (connector) {
+                    return supabaseAdmin
+                        .from('api_connectors')
+                        .update({
+                            last_health_check: r.checkedAt,
+                            last_health_status: r.status,
+                        })
+                        .eq('slug', connector.slug);
+                }
+                return null;
+            })
+            .filter(Boolean);
+
+        void Promise.all(updatePromises);
 
         // 7. Get recent health history (last 24h)
         const oneDayAgo = new Date(
