@@ -17,25 +17,58 @@ export async function GET(request: Request) {
 
         if (appId) {
             // ── PER-APP LEADERBOARD ──
-            const { data: rows } = await supabaseAdmin
-                .from('user_exp')
-                .select('userId, xp, totalWatchMinutes')
-                .eq('appId', appId)
-                .order('xp', { ascending: false })
-                .limit(limit);
-
-            // Fetch user names
-            const userIds = (rows || []).map((r: any) => r.userId);
-            const { data: users } = userIds.length > 0
-                ? await supabaseAdmin
+            // Round 1: Fetch top N leaderboard, current user's XP, and current user's basic data
+            const [rowsRes, userExpRes, userDataRes] = await Promise.all([
+                supabaseAdmin
+                    .from('user_exp')
+                    .select('userId, xp, totalWatchMinutes')
+                    .eq('appId', appId)
+                    .order('xp', { ascending: false })
+                    .limit(limit),
+                userId ? supabaseAdmin
+                    .from('user_exp')
+                    .select('xp')
+                    .eq('userId', userId)
+                    .eq('appId', appId)
+                    .maybeSingle() : Promise.resolve({ data: null }),
+                userId ? supabaseAdmin
                     .from('users')
-                    .select('id, name, profilePicture')
-                    .in('id', userIds)
-                : { data: [] };
+                    .select('name, profilePicture')
+                    .eq('id', userId)
+                    .maybeSingle() : Promise.resolve({ data: null })
+            ]);
 
-            const userMap = new Map((users || []).map((u: any) => [u.id, u]));
+            const rows = rowsRes.data || [];
+            const userXp = userExpRes.data?.xp || 0;
+            const userData = userDataRes.data;
 
-            const leaderboard = (rows || []).map((r: any, i: number) => {
+            // Check if user is in the fetched top N
+            const userInTopNIdx = userId ? rows.findIndex((r: any) => r.userId === userId) : -1;
+
+            // Round 2: Fetch names for top N and (if needed) the rank count for current user
+            const userIds = rows.map((r: any) => r.userId);
+            const [usersRes, rankCountRes] = await Promise.all([
+                userIds.length > 0
+                    ? supabaseAdmin
+                        .from('users')
+                        .select('id, name, profilePicture')
+                        .in('id', userIds)
+                    : Promise.resolve({ data: [] }),
+                (userId && userInTopNIdx === -1)
+                    ? supabaseAdmin
+                        .from('user_exp')
+                        .select('id', { count: 'exact', head: true })
+                        .eq('appId', appId)
+                        .gt('xp', userXp)
+                    : Promise.resolve({ count: 0 })
+            ]);
+
+            const users = usersRes.data || [];
+            const rankCount = rankCountRes.count || 0;
+
+            const userMap = new Map(users.map((u: any) => [u.id, u]));
+
+            const leaderboard = rows.map((r: any, i: number) => {
                 const user = userMap.get(r.userId) as any;
                 return {
                     rank: i + 1,
@@ -50,33 +83,11 @@ export async function GET(request: Request) {
             // Find current user's rank
             let userRank = null;
             if (userId) {
-                const idx = leaderboard.findIndex((l: any) => l.userId === userId);
-                if (idx >= 0) {
-                    userRank = leaderboard[idx];
+                if (userInTopNIdx >= 0) {
+                    userRank = leaderboard[userInTopNIdx];
                 } else {
-                    // User not in top N, fetch their rank
-                    const { data: userExp } = await supabaseAdmin
-                        .from('user_exp')
-                        .select('xp')
-                        .eq('userId', userId)
-                        .eq('appId', appId)
-                        .maybeSingle();
-
-                    const userXp = userExp?.xp || 0;
-                    const { count } = await supabaseAdmin
-                        .from('user_exp')
-                        .select('id', { count: 'exact', head: true })
-                        .eq('appId', appId)
-                        .gt('xp', userXp);
-
-                    const { data: userData } = await supabaseAdmin
-                        .from('users')
-                        .select('name, profilePicture')
-                        .eq('id', userId)
-                        .maybeSingle();
-
                     userRank = {
-                        rank: (count || 0) + 1,
+                        rank: rankCount + 1,
                         userId,
                         name: userData?.name || 'Student',
                         profilePicture: userData?.profilePicture || null,
@@ -92,14 +103,24 @@ export async function GET(request: Request) {
 
         } else {
             // ── GLOBAL LEADERBOARD (all apps combined) ──
-            // Aggregate XP across all apps per user
-            const { data: allExp } = await supabaseAdmin
-                .from('user_exp')
-                .select('userId, xp');
+            // Round 1: Aggregate XP across all apps per user and fetch current user data in parallel
+            const [allExpRes, userDataRes] = await Promise.all([
+                supabaseAdmin
+                    .from('user_exp')
+                    .select('userId, xp'),
+                userId ? supabaseAdmin
+                    .from('users')
+                    .select('name, profilePicture')
+                    .eq('id', userId)
+                    .maybeSingle() : Promise.resolve({ data: null })
+            ]);
+
+            const allExp = allExpRes.data || [];
+            const userData = userDataRes.data;
 
             // Sum XP per user
             const xpMap = new Map<string, number>();
-            for (const row of (allExp || [])) {
+            for (const row of allExp) {
                 xpMap.set(row.userId, (xpMap.get(row.userId) || 0) + row.xp);
             }
 
@@ -108,7 +129,7 @@ export async function GET(request: Request) {
                 .sort((a, b) => b[1] - a[1])
                 .slice(0, limit);
 
-            // Fetch names
+            // Round 2: Fetch names for the top users
             const userIds = sorted.map(([uid]) => uid);
             const { data: users } = userIds.length > 0
                 ? await supabaseAdmin
@@ -138,13 +159,8 @@ export async function GET(request: Request) {
                 if (idx >= 0) {
                     userRank = leaderboard[idx];
                 } else {
-                    // User not in top N — calculate their global rank
-                    const rank = sorted.filter(([, xp]) => xp > userTotalXp).length + 1;
-                    const { data: userData } = await supabaseAdmin
-                        .from('users')
-                        .select('name, profilePicture')
-                        .eq('id', userId)
-                        .maybeSingle();
+                    // User not in top N — calculate their global rank from the full set
+                    const rank = Array.from(xpMap.values()).filter((xp) => xp > userTotalXp).length + 1;
 
                     userRank = {
                         rank,
