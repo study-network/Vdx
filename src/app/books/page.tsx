@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from 'react';
-import { BookPlus, Search, Edit2, Trash2, Star, X, Loader2, CheckCircle2, XCircle, Clock, Wrench, UploadCloud, FileText, ImageIcon, Link2, AlertCircle } from 'lucide-react';
+import { BookPlus, Search, Edit2, Trash2, Star, X, Loader2, CheckCircle2, XCircle, Clock, Wrench, UploadCloud, FileText, ImageIcon, Link2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase-client';
 
 export default function ManageBooksPage() {
