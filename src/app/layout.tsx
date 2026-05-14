@@ -1,11 +1,10 @@
-import type { Metadata } from 'next';
 import { Lexend } from 'next/font/google';
 import './globals.css';
 import LayoutShell from '@/components/LayoutShell';
 
 const lexend = Lexend({ subsets: ['latin'] });
 
-export const metadata: Metadata = {
+export const metadata = {
   title: 'VidyaX Admin Portal',
   description: 'Admin dashboard for VidyaX Educational Platform',
 };
