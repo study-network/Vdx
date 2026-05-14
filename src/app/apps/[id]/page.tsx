@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Save, Send, Plus, Trash2, Smartphone, Users, LayoutTemplate, Link2, Bell, BookOpen, X, Loader2, Edit2, Info, BarChart3, TrendingUp, Library, Shield, Key, Eye, EyeOff, ChevronUp, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Save, Send, Plus, Trash2, Smartphone, Users, LayoutTemplate, Link2, Bell, BookOpen, X, Loader2, Info, BarChart3, TrendingUp, Library, Shield, Key } from 'lucide-react';
 import Link from 'next/link';
 import { Puzzle } from 'lucide-react';
 import ApiGalleryPicker from '@/components/ApiGalleryPicker';
