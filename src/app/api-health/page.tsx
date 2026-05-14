@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Activity, RefreshCw, Loader2, Wifi, WifiOff, Clock, Globe, AlertTriangle, CheckCircle2, XCircle, Shield } from 'lucide-react';
+import { Activity, RefreshCw, Loader2, Wifi, WifiOff, Clock, AlertTriangle, CheckCircle2, XCircle, Shield } from 'lucide-react';
 
 export default function ApiHealthPage() {
     const [data, setData] = useState<any>(null);
