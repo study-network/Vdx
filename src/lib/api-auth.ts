@@ -13,7 +13,6 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim
  * Returns true if valid, false otherwise.
  */
 export function isApiKeyValid(request: Request): boolean {
-  if (process.env.NODE_ENV === 'development' && !API_KEY) return true;
   if (!API_KEY) return false; // Fail safe: if no key is configured, no key is valid
   const key = request.headers.get('x-api-key');
   return !!key && key === API_KEY;
@@ -41,7 +40,7 @@ export async function isAdminSession(): Promise<boolean> {
       return false;
     }
     return ADMIN_EMAILS.includes(userEmail);
-  } catch (error) {
+  } catch (_error) {
     return false;
   }
 }
@@ -132,7 +131,7 @@ export async function securedHandler(
   // 3. Run handler
   try {
     return await handler();
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleError(error);
   }
 }
@@ -141,9 +140,9 @@ export async function securedHandler(
  * Centralized error handler for API routes.
  * Logs full error server-side, but hides details from client in production.
  */
-export function handleError(error: any): NextResponse {
-  const message = error.message || 'Unknown error';
-  const stack = error.stack || '';
+export function handleError(error: unknown): NextResponse {
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  const stack = error instanceof Error ? error.stack : '';
 
   console.error('[API Error]', {
     message,
@@ -151,7 +150,7 @@ export function handleError(error: any): NextResponse {
     timestamp: new Date().toISOString(),
   });
 
-  const response: any = {
+  const response = {
     success: false,
     error: 'Internal server error',
   };
