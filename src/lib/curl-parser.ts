@@ -3,7 +3,7 @@ export interface ParsedCurl {
   url: string;
   method: string;
   headers: Record<string, string>;
-  body: any;
+  body: unknown;
   auth_type: string;
   auth_config: Record<string, string>;
   name: string;
@@ -17,7 +17,7 @@ export function parseCurl(raw: string): ParsedCurl | null {
 
     let method = 'GET';
     const headers: Record<string, string> = {};
-    let body: any = null;
+    let body: unknown = null;
     let url = '';
 
     // Extract method
