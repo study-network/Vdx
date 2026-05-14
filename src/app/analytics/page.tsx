@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { BarChart3, Users, Smartphone, Clock, TrendingUp, Loader2, RefreshCw, Monitor, Globe } from 'lucide-react';
+import { BarChart3, Users, Smartphone, Clock, TrendingUp, Loader2, RefreshCw, Globe } from 'lucide-react';
 
 const VERSION_COLORS = [
     '#000AC3', '#4F46E5', '#7C3AED', '#2563EB',
