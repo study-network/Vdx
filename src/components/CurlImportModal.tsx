@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Terminal, Loader2, CheckCircle2, X, Zap } from 'lucide-react';
+import { Terminal, CheckCircle2, X, Zap } from 'lucide-react';
 import { parseCurl } from '@/lib/curl-parser';
 
 interface Props {
