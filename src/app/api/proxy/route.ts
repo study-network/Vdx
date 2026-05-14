@@ -212,15 +212,14 @@ export async function GET(request: Request) {
                     error: `External API returned ${externalRes.status}`, 
                 };
 
-                // Only include debug info in development to avoid leaking secrets/PII in production
-                if (process.env.NODE_ENV === 'development') {
-                    response.debug = {
-                        url: resolvedUrl,
-                        body: fetchOptions.body,
-                        headers: fetchOptions.headers,
-                        errorText: errorText.substring(0, 1000)
-                    };
-                }
+                // Log the error securely on the server-side, never expose to client
+                console.error('[proxy] External API Error:', {
+                    status: externalRes.status,
+                    url: resolvedUrl,
+                    body: fetchOptions.body,
+                    headers: fetchOptions.headers,
+                    errorText: errorText.substring(0, 1000)
+                });
 
                 return NextResponse.json(response, { status: 502 });
             }

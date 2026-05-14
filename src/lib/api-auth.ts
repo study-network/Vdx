@@ -156,14 +156,8 @@ export function handleError(error: any): NextResponse {
     error: 'Internal server error',
   };
 
-  // Only leak detailed error info in development
-  if (process.env.NODE_ENV === 'development') {
-    response.debug = {
-      message,
-      stack: stack.split('\n').slice(0, 3).join('\n'), // First 3 lines of stack
-    };
-    response.error = message; // Show real error message in dev
-  }
+  // Do not expose detailed error info to client, even in development.
+  // The error has already been logged to the server console.
 
   return NextResponse.json(response, { status: 500 });
 }
