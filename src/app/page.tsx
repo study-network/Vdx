@@ -1,4 +1,4 @@
-import { Users, Library, CheckSquare, TrendingUp, AppWindow, Bell, Activity, Wifi, WifiOff, Shield, Clock, Zap, BarChart3, ArrowUpRight, ArrowDownRight, RefreshCw, Bug, Smartphone, AlertTriangle } from 'lucide-react';
+import { Users, Library, CheckSquare, TrendingUp, AppWindow, Bell, Activity, Wifi, WifiOff, Shield, Clock, Zap, BarChart3, ArrowUpRight, Bug, Smartphone } from 'lucide-react';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import Link from 'next/link';
 import { VersionChart } from './VersionChart';
