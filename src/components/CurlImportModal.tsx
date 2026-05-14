@@ -49,8 +49,8 @@ export default function CurlImportModal({ onImport, onClose }: Props) {
 
                 <div className="p-6 space-y-4">
                     <div>
-                        <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">Paste cURL Command</label>
-                        <textarea value={raw} onChange={e => { setRaw(e.target.value); setParsed(null); setError(''); }}
+                        <label htmlFor="curl-input" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">Paste cURL Command</label>
+                        <textarea id="curl-input" value={raw} onChange={e => { setRaw(e.target.value); setParsed(null); setError(''); }}
                             rows={6} placeholder={'curl -X POST \'https://api.example.com/data\' \\\n  -H \'authorization: Bearer eyJ...\' \\\n  -H \'content-type: application/json\' \\\n  -d \'{"key":"value"}\''}
                             className="w-full px-4 py-3 border border-slate-200 rounded-lg text-sm font-mono bg-slate-50 outline-none focus:ring-2 focus:ring-[#000AC3]/20 focus:border-[#000AC3] resize-none" />
                     </div>
