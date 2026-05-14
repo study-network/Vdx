@@ -1,4 +1,4 @@
-## 2025-05-15 - Centralized Error Handling & Security Hardening
-**Vulnerability:** Detailed error messages were leaking internal system information (stack traces, raw DB errors) to end-users. Additionally, several auth and sanitization gaps were present.
-**Learning:** Returning `error.message` directly from API handlers is a high-risk pattern for information disclosure.
-**Prevention:** Use a centralized `handleError` utility that maps internal errors to safe, generic client responses while preserving detailed logs on the server. Implement 'fail-secure' logic for all auth checks.
+## 2024-05-14 - Removed Client-Side Debug Info Exposure
+**Vulnerability:** The application was conditionally exposing sensitive debug information (including request URLs, headers, bodies, and stack traces) to the client in API responses when `process.env.NODE_ENV === 'development'`.
+**Learning:** Conditionally exposing detailed debug information based on environment variables is a risk, as environment misconfigurations can lead to severe data leaks in production or staging environments.
+**Prevention:** Always log detailed debug information server-side (e.g., using `console.error`) and never include it in the response payload sent to the client, regardless of the environment. The client should only receive generic error messages (e.g., "Internal server error").
