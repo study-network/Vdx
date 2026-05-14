@@ -13,41 +13,40 @@ export async function GET(request: Request) {
                 return NextResponse.json({ success: false, error: 'appId is required' }, { status: 400 });
             }
 
-            // Get batch count
-            const { count: batchCount } = await supabaseAdmin
-                .from('batches')
-                .select('*', { count: 'exact', head: true })
-                .eq('appId', appId);
-
-            // Get enrollment count
-            const { count: enrollmentCount } = await supabaseAdmin
-                .from('enrollments')
-                .select('*', { count: 'exact', head: true })
-                .eq('appId', appId);
-
-            // Get unique users count
-            const { data: uniqueUsers } = await supabaseAdmin
-                .from('enrollments')
-                .select('userId')
-                .eq('appId', appId);
-            const uniqueUserCount = new Set((uniqueUsers || []).map((u: any) => u.userId)).size;
-
-            // Get top batches by enrollment
-            const { data: enrollments } = await supabaseAdmin
-                .from('enrollments')
-                .select(`
+            // Run independent queries in parallel to reduce latency
+            const [
+                { count: batchCount },
+                { count: enrollmentCount },
+                { data: uniqueUsers },
+                { data: enrollments },
+                { data: recentEnrollments },
+                { data: batches }
+            ] = await Promise.all([
+                supabaseAdmin.from('batches').select('*', { count: 'exact', head: true }).eq('appId', appId),
+                supabaseAdmin.from('enrollments').select('*', { count: 'exact', head: true }).eq('appId', appId),
+                supabaseAdmin.from('enrollments').select('userId').eq('appId', appId),
+                supabaseAdmin.from('enrollments').select(`
                     batchId,
                     batch:batches (title, status)
-                `)
-                .eq('appId', appId);
+                `).eq('appId', appId),
+                supabaseAdmin.from('enrollments').select(`
+                    userId,
+                    enrolledAt,
+                    batch:batches (title)
+                `).eq('appId', appId).order('enrolledAt', { ascending: false }).limit(10),
+                supabaseAdmin.from('batches').select('id').eq('appId', appId)
+            ]);
+
+            const uniqueUserCount = new Set((uniqueUsers || []).map((u: { userId: string }) => u.userId)).size;
 
             const batchEnrollmentMap: Record<string, { title: string; status: string; count: number }> = {};
-            (enrollments || []).forEach((e: any) => {
+            (enrollments || []).forEach((eObj: unknown) => {
+                const e = eObj as { batchId: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
                 const bId = e.batchId;
                 if (!batchEnrollmentMap[bId]) {
                     batchEnrollmentMap[bId] = {
-                        title: e.batch?.title || 'Unknown',
-                        status: e.batch?.status || 'DRAFT',
+                        title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
+                        status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
                         count: 0,
                     };
                 }
@@ -58,25 +57,7 @@ export async function GET(request: Request) {
                 .map(([id, data]) => ({ id, ...data }))
                 .sort((a, b) => b.count - a.count)
                 .slice(0, 5);
-
-            // Get recent enrollments
-            const { data: recentEnrollments } = await supabaseAdmin
-                .from('enrollments')
-                .select(`
-                    userId,
-                    enrolledAt,
-                    batch:batches (title)
-                `)
-                .eq('appId', appId)
-                .order('enrolledAt', { ascending: false })
-                .limit(10);
-
-            // Get subject count
-            const { data: batches } = await supabaseAdmin
-                .from('batches')
-                .select('id')
-                .eq('appId', appId);
-            const batchIds = (batches || []).map((b: any) => b.id);
+            const batchIds = (batches || []).map((b: { id: string }) => b.id);
 
             let subjectCount = 0;
             if (batchIds.length > 0) {
@@ -98,8 +79,8 @@ export async function GET(request: Request) {
                     recentEnrollments: recentEnrollments || [],
                 }
             });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        } catch (error: unknown) {
+            return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
         }
     }, { adminOnly: true });
 }
