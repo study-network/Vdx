@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, Pencil, Trash2, ToggleLeft, ToggleRight, GripVertical, Tag, Loader2, Search, ArrowUpDown, X, Check, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, ToggleLeft, ToggleRight, GripVertical, Tag, Loader2, Search, X, Check, AlertCircle } from 'lucide-react';
 
 interface Category {
     id: string;
