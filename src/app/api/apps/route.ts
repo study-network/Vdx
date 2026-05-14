@@ -1,20 +1,16 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { securedHandler, isAdminSession } from '@/lib/api-auth';
+import { securedHandler } from '@/lib/api-auth';
 
 // GET: Fetch all apps
-export async function GET(request: Request) {
-    // Optional: Protect GET if you don't want anyone to see the list of apps
-    // const isAdmin = await isAdminSession();
-    // if (!isAdmin) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-
+export async function GET(_request: Request) {
     try {
         const { data: apps, error } = await supabaseAdmin.from('apps').select('*').order('createdAt', { ascending: false });
         if (error) throw error;
 
         return NextResponse.json({ success: true, count: apps?.length || 0, data: apps });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    } catch (error: unknown) {
+        return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
     }
 }
 
@@ -31,8 +27,8 @@ export async function POST(request: Request) {
             if (error) throw error;
 
             return NextResponse.json({ success: true, data: newDoc }, { status: 201 });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        } catch (error: unknown) {
+            return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
         }
     }, { adminOnly: true }); // Only admins can add apps
 }
@@ -49,8 +45,8 @@ export async function DELETE(request: Request) {
             if (error) throw error;
 
             return NextResponse.json({ success: true });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        } catch (error: unknown) {
+            return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
         }
     }, { adminOnly: true }); // Only admins can delete apps
 }
@@ -68,8 +64,8 @@ export async function PATCH(request: Request) {
             if (error) throw error;
 
             return NextResponse.json({ success: true, data: updated });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        } catch (error: unknown) {
+            return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
         }
     }, { adminOnly: true }); // Only admins can update apps
 }
