@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Puzzle, Plus, Trash2, Loader2, ArrowRight, Layers, Zap, Shield, Play, FileText, X } from 'lucide-react';
+import { Puzzle, Plus, Trash2, Loader2, ArrowRight, Layers, Zap, Shield, Play, X } from 'lucide-react';
 
 const MODULE_TYPES = [
     { value: 'drm_clearkey', label: 'DRM ClearKey', color: 'bg-purple-100 text-purple-700 border-purple-200', icon: Shield },
