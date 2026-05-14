@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Trash2, GripVertical, FileText, PlayCircle, ClipboardList, ChevronDown, ChevronRight, Save, Loader2, BookOpen, Film, X } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, FileText, PlayCircle, ClipboardList, ChevronDown, ChevronRight, Loader2, BookOpen, X } from 'lucide-react';
 import Link from 'next/link';
 
 type ContentItem = { id?: string; title: string; type: string; url: string; duration: string; sortOrder: number; chapterId?: string };
