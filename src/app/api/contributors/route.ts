@@ -43,7 +43,7 @@ export async function GET(request: Request) {
         // Fetch user details for these top uploaders
         const topUserIds = top10.map(u => u[0]);
         
-        let usersDict: Record<string, any> = {};
+        const usersDict: Record<string, any> = {};
         if (topUserIds.length > 0) {
             const { data: users, error: userError } = await supabaseAdmin
                 .from('users')
