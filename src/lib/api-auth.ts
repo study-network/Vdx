@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
-import { checkRateLimit, getRateLimitIdentifier, API_RATE_LIMIT, type RateLimitConfig } from './rate-limiter';
+import { checkRateLimit, getRateLimitIdentifier, API_RATE_LIMIT } from './rate-limiter';
 
 const API_KEY = process.env.API_SECRET_KEY || '';
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -52,7 +52,7 @@ export async function isAdminSession(): Promise<boolean> {
  */
 export function applyRateLimit(
   request: Request,
-  config: RateLimitConfig = API_RATE_LIMIT
+  config = API_RATE_LIMIT
 ): NextResponse | null {
   const identifier = getRateLimitIdentifier(request);
   const result = checkRateLimit(identifier, config);
@@ -108,7 +108,7 @@ export function sanitizeParam(value: string | null): string {
 export async function securedHandler(
   request: Request,
   handler: () => Promise<NextResponse>,
-  options: { rateConfig?: RateLimitConfig; adminOnly?: boolean } = {}
+  options: { rateConfig?: typeof API_RATE_LIMIT; adminOnly?: boolean } = {}
 ): Promise<NextResponse> {
   // 1. Rate limit
   const rateLimitError = applyRateLimit(request, options.rateConfig);
