@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { securedHandler } from '@/lib/api-auth';
 
 // GET: Fetch Popular Test Series (PUBLIC - no auth needed)
 export async function GET(request: Request) {
