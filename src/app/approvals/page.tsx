@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from 'react';
-import { CheckCircle, XCircle, FileText, ChevronRight, Loader2, Trophy, BookOpen, Inbox } from 'lucide-react';
+import { CheckCircle, XCircle, Loader2, Trophy, BookOpen, Inbox } from 'lucide-react';
 
 interface ReviewItem {
     id: string;
