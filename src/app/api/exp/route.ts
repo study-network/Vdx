@@ -37,7 +37,7 @@ export async function POST(request: Request) {
             .maybeSingle();
 
         let actualXp = 0;
-        let actualBonus = 0;
+        const actualBonus = 0;
 
         if (existing) {
             // Calculate only the NEW XP (delta from what was already awarded)
