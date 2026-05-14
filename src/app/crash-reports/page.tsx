@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     AlertTriangle, Download, RefreshCw, Smartphone, Activity,
     Shield, Bug, ChevronDown, ChevronUp, Search, Filter, Loader2,
@@ -62,12 +62,16 @@ export default function CrashReportsPage() {
     useEffect(() => { fetchCrashes(); }, [fetchCrashes]);
 
     // Filter crashes
-    const filtered = crashes.filter(c => {
-        if (searchQ && !c.error_message.toLowerCase().includes(searchQ.toLowerCase()) && !c.device_model.toLowerCase().includes(searchQ.toLowerCase())) return false;
-        if (filterFatal === 'fatal' && !c.is_fatal) return false;
-        if (filterFatal === 'nonfatal' && c.is_fatal) return false;
-        return true;
-    });
+    // ⚡ Bolt: Memoize filtered array to prevent unnecessary O(n) array operations on every render.
+    // Impact: Avoids re-running string manipulations and filtering when expanding/collapsing crash items.
+    const filtered = useMemo(() => {
+        return crashes.filter(c => {
+            if (searchQ && !c.error_message.toLowerCase().includes(searchQ.toLowerCase()) && !c.device_model.toLowerCase().includes(searchQ.toLowerCase())) return false;
+            if (filterFatal === 'fatal' && !c.is_fatal) return false;
+            if (filterFatal === 'nonfatal' && c.is_fatal) return false;
+            return true;
+        });
+    }, [crashes, searchQ, filterFatal]);
 
     // Download CSV report
     const downloadReport = () => {
