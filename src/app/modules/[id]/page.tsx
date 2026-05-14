@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Save, Plus, Trash2, Loader2, ArrowRight, GripVertical, Puzzle, Play, FileText, ChevronDown, ChevronUp, Zap } from 'lucide-react';
+import { ArrowLeft, Save, Plus, Trash2, Loader2, ArrowRight, Puzzle, Play, FileText, ChevronDown, ChevronUp } from 'lucide-react';
 import Link from 'next/link';
 
 const MODULE_TYPES = [
