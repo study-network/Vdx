@@ -57,11 +57,8 @@ export async function middleware(request: NextRequest) {
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    // In dev without env vars, allow access
-    if (process.env.NODE_ENV === 'development') {
-      return NextResponse.next();
-    }
-    return NextResponse.redirect(new URL('/login', request.url));
+    console.error('[Auth] Supabase environment variables are missing. Blocking access for safety.');
+    return NextResponse.redirect(new URL('/login?error=unconfigured', request.url));
   }
 
   // Check for auth token in cookie
