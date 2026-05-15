@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { decryptSelectionWayPayload } from '@/lib/selection-way-crypto';
-import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 
 const SW_BASE_URL = 'https://sw.nextmate.site';
@@ -26,13 +25,44 @@ export async function GET(request: Request) {
             }
 
             const encryptedPayload = await res.json();
-            
+
             // Decrypt on the server
             const decryptedData = decryptSelectionWayPayload(encryptedPayload);
 
+            // Normalize to VidyaX subjects/chapters structure
+            // decryptedData.classes.classes = array of { topicName, topicId, classes: [...lectures] }
+            const topics: any[] = decryptedData?.classes?.classes || [];
+            const course = decryptedData?.classes?.course || {};
+
+            const normalizedSubjects = topics.map((topic: any) => ({
+                id: topic.topicId,
+                name: topic.topicName,
+                title: topic.topicName,
+                chapters: (topic.classes || []).map((lecture: any) => ({
+                    id: lecture._id || lecture.classId,
+                    title: lecture.title || lecture.description,
+                    description: lecture.description || '',
+                    teacherName: lecture.teacherName || '',
+                    videoUrl: lecture.class_link || '',
+                    class_link: lecture.class_link || '',
+                    startDate: lecture.startDate || '',
+                    isLive: lecture.isLive || false,
+                    isFree: lecture.isFree || false,
+                    pdfs: (lecture.classPdf || []).map((pdf: any) => ({
+                        name: pdf.name,
+                        url: pdf.url,
+                    })),
+                    source: 'selectionway',
+                })),
+            }));
+
             return NextResponse.json({
                 success: true,
-                data: decryptedData,
+                data: {
+                    batchId,
+                    courseTitle: course.title || '',
+                    subjects: normalizedSubjects,
+                },
             });
         } catch (error: any) {
             console.error('[SW Batch Contents API] Error:', error);
@@ -41,5 +71,5 @@ export async function GET(request: Request) {
                 error: 'Failed to fetch and decrypt batch contents',
             }, { status: 502 });
         }
-    }, { rateConfig: HEAVY_RATE_LIMIT });
+    });
 }

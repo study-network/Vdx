@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { decryptSelectionWayPayload } from '@/lib/selection-way-crypto';
-import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
 import { securedHandler } from '@/lib/api-auth';
 
 const SW_BASE_URL = 'https://sw.nextmate.site';
@@ -19,13 +18,36 @@ export async function GET(request: Request) {
             }
 
             const encryptedPayload = await res.json();
-            
+
             // Decrypt on the server
             const decryptedData = decryptSelectionWayPayload(encryptedPayload);
 
+            // Normalize batches to the standard VidyaX batch format
+            // so /api/batches route mapper picks up the correct fields
+            const rawBatches: any[] = decryptedData.batches || [];
+            const normalizedBatches = rawBatches.map((batch: any) => ({
+                id: batch.id,
+                title: batch.title,
+                description: batch.description || '',
+                instructor: batch.teacherName || batch.instructor || 'Selection Way',
+                price: String(batch.discount_price || batch.price || '0'),
+                originalPrice: String(batch.price || '0'),
+                discount_price: batch.discount_price,
+                status: batch.is_live ? 'LIVE' : 'RECORDED',
+                is_live: batch.is_live,
+                is_recorded: batch.is_recorded,
+                is_free: batch.is_free,
+                banner: batch.banner || null,
+                bannerImage: batch.banner || null,
+                validity: batch.validity || '',
+                category: batch.category?.categoryName || '',
+                source: 'selectionway',
+            }));
+
             return NextResponse.json({
                 success: true,
-                data: decryptedData,
+                data: normalizedBatches,
+                totalItems: decryptedData.batchCount || normalizedBatches.length,
             });
         } catch (error: any) {
             console.error('[SW Aggregate API] Error:', error);
@@ -34,5 +56,5 @@ export async function GET(request: Request) {
                 error: 'Failed to fetch and decrypt batches',
             }, { status: 502 });
         }
-    }, { rateConfig: HEAVY_RATE_LIMIT });
+    });
 }
