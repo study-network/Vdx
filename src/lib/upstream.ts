@@ -31,6 +31,7 @@ export async function getUpstreamBaseUrl(): Promise<string | null> {
             .from('app_config')
             .select('value')
             .eq('key', 'upstreamApiUrl')
+            .abortSignal(AbortSignal.timeout(2000))
             .maybeSingle();
 
         if (!error && data?.value && data.value.trim() !== '') {
