@@ -81,7 +81,7 @@ export default function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto scrollbar-thin">
+      <nav aria-label="Main Navigation" className="flex-1 px-3 py-4 space-y-5 overflow-y-auto scrollbar-thin">
         {navSections.map((section) => (
           <div key={section.label}>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">
@@ -96,12 +96,13 @@ export default function Sidebar() {
                   <Link
                     key={item.name}
                     href={item.path}
+                    aria-current={isActive ? 'page' : undefined}
                     className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 ${isActive
                       ? 'bg-[#000AC3] text-white shadow-md shadow-[#000AC3]/20'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                       }`}
                   >
-                    <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-slate-400'}`} aria-hidden="true" />
                     <span className="truncate">{item.name}</span>
                   </Link>
                 );
