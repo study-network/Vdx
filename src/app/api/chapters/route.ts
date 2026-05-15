@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { securedHandler } from '@/lib/api-auth';
+import { securedHandler, handleError } from '@/lib/api-auth';
 
 // GET: Fetch all chapters (PUBLIC - no auth needed)
 export async function GET(request: Request) {
@@ -18,21 +18,17 @@ export async function GET(request: Request) {
 
         return NextResponse.json({ success: true, count: chapters?.length || 0, data: chapters });
     } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        return handleError(error);
     }
 }
 
 // POST: Add a new chapter (Admin only)
 export async function POST(request: Request) {
     return securedHandler(request, async () => {
-        try {
-            const body = await request.json();
-            const { data: newDoc, error } = await supabaseAdmin.from('chapters').insert(body).select().single();
-            if (error) throw error;
+        const body = await request.json();
+        const { data: newDoc, error } = await supabaseAdmin.from('chapters').insert(body).select().single();
+        if (error) throw error;
 
-            return NextResponse.json({ success: true, data: newDoc }, { status: 201 });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-        }
+        return NextResponse.json({ success: true, data: newDoc }, { status: 201 });
     }, { adminOnly: true });
 }
