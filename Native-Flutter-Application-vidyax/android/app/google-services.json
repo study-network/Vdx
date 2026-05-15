@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "339458117732",
+    "project_id": "vidyax-c06c2",
+    "storage_bucket": "vidyax-c06c2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:339458117732:android:f4b97cf698e8af35178f71",
+        "android_client_info": {
+          "package_name": "com.example.vidyax"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "339458117732-m7g0k11bdlgivc8afmmrol8d0ucumpko.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.vidyax",
+            "certificate_hash": "947ae31012003e8de4db381ff16fc2633bac1cc2"
+          }
+        },
+        {
+          "client_id": "339458117732-a78g7bgh1cm19tel5bcr3raoua20qing.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfwyP6M17m-LXqfdpthKwJx9DI4YT9zGo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "339458117732-a78g7bgh1cm19tel5bcr3raoua20qing.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "339458117732-75m6bg5pknupe6c4ii90lluccc11dsbn.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.vidyax"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
