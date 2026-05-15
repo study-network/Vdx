@@ -34,7 +34,7 @@ async function getFallbackVideoApi(): Promise<string | null> {
             .select('url')
             .contains('tags', ['video-fallback'])
             .limit(1)
-            .single();
+            .maybeSingle();
         if (data?.url) return data.url;
     } catch { /* no fallback configured */ }
 

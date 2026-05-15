@@ -53,7 +53,7 @@ export async function GET(request: Request) {
             .from('apps')
             .select('logicModuleId, apiConfig')
             .eq('id', appId)
-            .single();
+            .maybeSingle();
 
         if (appErr || !app?.logicModuleId) {
             return NextResponse.json({
@@ -66,7 +66,7 @@ export async function GET(request: Request) {
             .from('logic_modules')
             .select('*')
             .eq('id', app.logicModuleId)
-            .single();
+            .maybeSingle();
 
         if (modErr || !module) {
             return NextResponse.json({ success: false, error: 'Logic module not found' }, { status: 404 });

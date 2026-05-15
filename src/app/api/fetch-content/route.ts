@@ -39,7 +39,7 @@ export async function GET(request: Request) {
             .from('apps')
             .select('logicModuleId')
             .eq('id', appId)
-            .single();
+            .maybeSingle();
 
         if (!app?.logicModuleId) {
             return NextResponse.json({ success: false, error: 'No logic module assigned' }, { status: 404 });
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
             .from('logic_modules')
             .select('contentSteps')
             .eq('id', app.logicModuleId)
-            .single();
+            .maybeSingle();
 
         const contentSteps = module?.contentSteps || [];
         if (contentSteps.length === 0) {

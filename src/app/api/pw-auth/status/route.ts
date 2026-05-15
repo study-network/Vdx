@@ -26,7 +26,7 @@ export async function GET(request: Request) {
             .from('pw_tokens')
             .select('pwUserId, pwName, pwPhone, expiresAt, updatedAt')
             .eq('userId', firebaseUid)
-            .single();
+            .maybeSingle();
 
         if (error || !data) {
             return NextResponse.json({

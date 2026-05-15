@@ -35,7 +35,7 @@ async function getCachedResponse(cacheKey: string): Promise<any | null> {
             .from('api_cache')
             .select('response, cached_at, ttl_seconds')
             .eq('cache_key', cacheKey)
-            .single();
+            .maybeSingle();
 
         if (!data) return null;
 
@@ -90,7 +90,7 @@ export async function GET(request: Request) {
             .from('apps')
             .select('apiConfig')
             .eq('id', appId)
-            .single();
+            .maybeSingle();
 
         if (appError || !app?.apiConfig) {
             return NextResponse.json({ success: false, error: 'App not found or no API config' }, { status: 404 });

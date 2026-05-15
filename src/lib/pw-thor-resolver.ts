@@ -48,7 +48,7 @@ async function getUserPwTokens(firebaseUid: string): Promise<PwTokens | null> {
             .from('pw_tokens')
             .select('accessToken, refreshToken, anonId, expiresAt')
             .eq('userId', firebaseUid)
-            .single();
+            .maybeSingle();
 
         if (error || !data) return null;
 

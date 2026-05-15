@@ -31,7 +31,7 @@ export async function getUpstreamBaseUrl(): Promise<string | null> {
             .from('app_config')
             .select('value')
             .eq('key', 'upstreamApiUrl')
-            .single();
+            .maybeSingle();
 
         if (!error && data?.value && data.value.trim() !== '') {
             // Strip trailing slash for consistency
