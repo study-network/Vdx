@@ -34,14 +34,22 @@ export async function GET() {
 export async function PATCH(request: Request) {
     return securedHandler(request, async () => {
         try {
-            const body = await request.json();
+            // Fetch existing to prevent overwriting with undefined on partial updates (like toggle)
+            const { data: existing } = await supabaseAdmin
+                .from('app_version')
+                .select('*')
+                .eq('app', 'vidyax')
+                .maybeSingle();
+
             const payload = {
                 app: 'vidyax',
-                latestVersion: body.latestVersion,
-                forceUpdate: body.forceUpdate === true || body.forceUpdate === 'true',
-                downloadUrl: body.downloadUrl ?? '',
-                features: body.features ?? [],
-                message: body.message ?? '',
+                latestVersion: body.latestVersion ?? existing?.latestVersion ?? '1.0.0',
+                forceUpdate: body.forceUpdate !== undefined 
+                    ? (body.forceUpdate === true || body.forceUpdate === 'true')
+                    : (existing?.forceUpdate ?? false),
+                downloadUrl: body.downloadUrl ?? existing?.downloadUrl ?? '',
+                features: body.features ?? existing?.features ?? [],
+                message: body.message ?? existing?.message ?? '',
                 updatedAt: new Date().toISOString(),
             };
 

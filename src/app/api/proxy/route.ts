@@ -338,55 +338,68 @@ export async function GET(request: Request) {
             if (isNextToppersPlatform(appId) && routeKey === 'chapterDetails' && Array.isArray(extractedData)) {
                 const contentType = searchParams.get('contentType');
 
-                // If the response contains sub-folders (e.g. "Lectures", "Notes"), fetch the contents of the matching one!
-                const folders = extractedData.filter(item => item.type === 'folder');
-                if (folders.length > 0) {
-                    let targetFolderId = null;
-                    if (contentType === 'videos') {
-                        const f = folders.find(f => /lecture|video/i.test(f.title));
-                        if (f) targetFolderId = f.entity_id;
-                    } else if (contentType === 'notes') {
-                        const f = folders.find(f => /note|pdf|revision/i.test(f.title));
-                        if (f) targetFolderId = f.entity_id;
-                    } else if (contentType === 'dpp') {
-                        const f = folders.find(f => /dpp|wpp|test|practice/i.test(f.title));
-                        if (f) targetFolderId = f.entity_id;
-                    } else if (contentType === 'modules') {
-                        const f = folders.find(f => /module|acp|book/i.test(f.title));
-                        if (f) targetFolderId = f.entity_id;
-                    }
+                // Helper: fetch all items inside a given NT folder_id
+                const fetchFolderContents = async (folderId: string | number): Promise<any[]> => {
+                    try {
+                        const batchId = searchParams.get('batch_id') || searchParams.get('batchId') || '';
+                        const res = await fetch(route.url, {
+                            method: route.method,
+                            headers: normalizedHeaders,
+                            body: JSON.stringify({ course_id: batchId, folder_id: folderId, page: '1', limit: '1000', keyword: '', parent_course_id: '0', is_free: '' })
+                        });
+                        const data = await res.json();
+                        return data.data || [];
+                    } catch { return []; }
+                };
 
-                    if (targetFolderId) {
-                        try {
-                            const secondPayload = {
-                                course_id: searchParams.get('batch_id') || searchParams.get('batchId') || '',
-                                folder_id: targetFolderId,
-                                page: '1',
-                                limit: '1000',
-                                keyword: '',
-                                parent_course_id: '0',
-                                is_free: ''
-                            };
-                            const secondRes = await fetch(route.url, {
-                                method: route.method,
-                                headers: normalizedHeaders,
-                                body: JSON.stringify(secondPayload)
-                            });
-                            const secondData = await secondRes.json();
-                            extractedData = secondData.data || [];
-                        } catch (e) {
-                            extractedData = [];
-                        }
+                const findContentFolder = (folders: any[], type: string | null) => {
+                    if (type === 'videos') return folders.find((f: any) => /lecture|video/i.test(f.title));
+                    if (type === 'notes') return folders.find((f: any) => /note|pdf|revision/i.test(f.title));
+                    if (type === 'dpp') return folders.find((f: any) => /dpp|wpp|test|practice/i.test(f.title));
+                    if (type === 'modules') return folders.find((f: any) => /module|acp|book/i.test(f.title));
+                    return null;
+                };
+
+                const topFolders = extractedData.filter((item: any) => item.type === 'folder');
+                if (topFolders.length > 0) {
+                    const directMatch = findContentFolder(topFolders, contentType);
+                    if (directMatch) {
+                        // Simple case: chapter has named Lectures/Notes/DPP sub-folders
+                        extractedData = await fetchFolderContents(directMatch.entity_id);
                     } else {
-                        extractedData = []; // No matching sub-folder found
+                        // Complex case: NT 3-level nesting (Subject > Chapter > Topic > Lecture)
+                        // Sub-folders are topic names (e.g. "Demand", "Consumer Equilibrium")
+                        // Aggregate files from ALL topic sub-folders
+                        const allItems: any[] = [];
+                        for (const folder of topFolders) {
+                            const folderItems = await fetchFolderContents(folder.entity_id);
+                            const subFolders = folderItems.filter((i: any) => i.type === 'folder');
+                            const directFiles = folderItems.filter((i: any) => i.type !== 'folder');
+                            if (subFolders.length > 0) {
+                                const innerMatch = findContentFolder(subFolders, contentType);
+                                if (innerMatch) {
+                                    const innerItems = await fetchFolderContents(innerMatch.entity_id);
+                                    allItems.push(...innerItems.map((i: any) => ({ ...i, _chapterName: folder.title })));
+                                } else {
+                                    allItems.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
+                                    for (const sf of subFolders) {
+                                        const sfItems = await fetchFolderContents(sf.entity_id);
+                                        allItems.push(...sfItems.filter((i: any) => i.type !== 'folder')
+                                            .map((i: any) => ({ ...i, _chapterName: folder.title + ' › ' + sf.title })));
+                                    }
+                                }
+                            } else {
+                                allItems.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
+                            }
+                        }
+                        extractedData = allItems;
                     }
                 }
 
                 extractedData = extractedData.filter((item: any) => {
-                    if (item.type === 'folder') return false; // Ignore sub-folders inside chapters
+                    if (item.type === 'folder') return false;
                     if (!item.data) return false;
                     const fileType = item.data.file_type || item.data.content_type;
-                    
                     if (contentType === 'videos') return fileType === 2 || item.type === 'video';
                     if (contentType === 'notes') return fileType === 1 || item.type === 'pdf';
                     if (contentType === 'dpp') return fileType === 3 || item.type === 'test';
@@ -397,16 +410,15 @@ export async function GET(request: Request) {
                     if (item.data.download_urls && typeof item.data.download_urls === 'string') {
                         try {
                             const urls = JSON.parse(item.data.download_urls);
-                            if (Array.isArray(urls) && urls.length > 0) {
-                                // Get highest quality (last item typically)
-                                url = urls[urls.length - 1].url;
-                            }
+                            if (Array.isArray(urls) && urls.length > 0) url = urls[urls.length - 1].url;
                         } catch(e) {}
                     }
+                    const chapterPrefix = item._chapterName ? item._chapterName + ' › ' : '';
+                    const rawTopic = item.title || item.name || item.topic || '';
                     return {
                         ...item,
                         id: item.entity_id || item.id,
-                        topic: item.title || item.name || item.topic,
+                        topic: chapterPrefix + rawTopic,
                         url: url,
                         fileUrl: url,
                         type: contentType === 'videos' ? 'lecture' : contentType === 'notes' ? 'notes' : contentType === 'modules' ? 'modules' : 'dpp'
@@ -414,7 +426,7 @@ export async function GET(request: Request) {
                 });
             }
 
-            // Handle Next Toppers video details mapping
+                        // Handle Next Toppers video details mapping
             if (isNextToppersPlatform(appId) && routeKey === 'videoDetails' && extractedData) {
                 const fileUrl = extractedData.file_url || extractedData.url || '';
                 

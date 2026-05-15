@@ -52,6 +52,7 @@ export default function AppManagerPage() {
                     downloadUrl: versionData.data.downloadUrl || prev.downloadUrl,
                     features: versionData.data.features || prev.features,
                     message: versionData.data.message || prev.message,
+                    forceUpdate: versionData.data.forceUpdate !== undefined ? String(versionData.data.forceUpdate) : prev.forceUpdate,
                 }));
             }
         } catch (e) { console.error(e); }
