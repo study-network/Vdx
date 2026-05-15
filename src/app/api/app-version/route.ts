@@ -34,6 +34,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
     return securedHandler(request, async () => {
         try {
+            const body = await request.json();
             // Fetch existing to prevent overwriting with undefined on partial updates (like toggle)
             const { data: existing } = await supabaseAdmin
                 .from('app_version')
