@@ -246,27 +246,35 @@ export async function GET(request: Request) {
 
                     // Pick best available HLS URL
                     // class_link is the primary HLS stream; fall back to highest-quality mp4
-                    let hlsUrl: string = foundLecture.class_link || '';
-                    let dashUrl = '';
+                    let rawHlsUrl: string = foundLecture.class_link || '';
+                    const dashUrl = '';
 
                     // If class_link is empty, use mp4Recordings as direct HLS fallback
-                    if (!hlsUrl && foundLecture.mp4Recordings?.length) {
+                    if (!rawHlsUrl && foundLecture.mp4Recordings?.length) {
                         const recs: any[] = foundLecture.mp4Recordings;
                         // Pick highest quality (largest size or last entry)
                         const best = recs[recs.length - 1];
-                        hlsUrl = best?.url || '';
+                        rawHlsUrl = best?.url || '';
                     }
 
-                    if (!hlsUrl) {
+                    if (!rawHlsUrl) {
                         return NextResponse.json({ success: false, error: 'No playable URL for this lecture' }, { status: 404 });
                     }
 
+                    // Route the m3u8 through our server-side SW proxy to bypass
+                    // hranker.com CDN hotlink protection (requires SW Referer header).
+                    // The sw-proxy fetches with proper headers and rewrites segment URLs.
+                    const reqOrigin = new URL(request.url).origin;
+                    const apiKey = process.env.API_SECRET_KEY || '';
+                    const proxiedHlsUrl = `${reqOrigin}/api/sw-proxy?url=${encodeURIComponent(rawHlsUrl)}&key=${encodeURIComponent(apiKey)}`;
+
                     // Return in the exact format VideoService._parseResponse() expects:
-                    // data.hls.url → hlsUrl,  data.dash.url → dashUrl
+                    // data.hls.url → proxied m3u8,  data.dash.url → empty
                     resultData = {
-                        hls: { url: hlsUrl },
+                        hls: { url: proxiedHlsUrl },
                         dash: { url: dashUrl },
                         source: 'selectionway',
+                        rawHlsUrl,
                         lectureTitle: foundLecture.title || foundLecture.description || '',
                         isLive: foundLecture.isLive ?? false,
                         pdfs: (foundLecture.classPdf || []).map((pdf: any) => ({
