@@ -9,39 +9,50 @@ export async function middleware(request: NextRequest) {
 
   // API routes: add security headers + CORS (auth handled per-route by securedHandler)
   if (pathname === '/api' || pathname.startsWith('/api/')) {
-    // CORS — allow from app and admin panel origins
     const origin = request.headers.get('origin') || '';
-    
-    // Check if origin is allowed (be permissive for localhost in dev)
+    const corsHeaders: Record<string, string> = {
+      'Vary': 'Origin',
+    };
+
+    // Whitelist for specific origins that NEED credentials (like local admin panel)
+    const credentialOrigins = [
+      'http://localhost:3000',
+      process.env.NEXT_PUBLIC_APP_URL || '',
+    ].filter(Boolean);
+
+    const isCredentialOrigin = origin && credentialOrigins.some(allowed => 
+      origin === allowed || origin === allowed + '/'
+    );
+
+    // Be permissive for local development and our app
     const isLocalhost = origin.startsWith('http://localhost') || 
                        origin.startsWith('http://127.0.0.1') || 
                        origin === 'null';
+    
     const allowedOrigins = [
-      process.env.NEXT_PUBLIC_APP_URL || '',
       'https://vidya-x-application.vercel.app',
-      'http://localhost:3000',
-      'http://localhost:8080',
-    ].filter(Boolean);
+      ...credentialOrigins
+    ];
 
     const isAllowed = isLocalhost || !origin || allowedOrigins.some(allowed => 
       origin === allowed || origin === allowed + '/'
     );
 
-    const corsHeaders: Record<string, string> = {
-      'Vary': 'Origin',
-    };
-
     if (isAllowed) {
-      // For credentials to work, origin must not be '*'
-      corsHeaders['Access-Control-Allow-Origin'] = origin || '*';
-      corsHeaders['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
-      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, Origin, User-Agent, X-CSRF-Token, X-Requested-With, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Allow-Headers';
-      corsHeaders['Access-Control-Max-Age'] = '86400';
-      corsHeaders['Access-Control-Expose-Headers'] = 'Content-Length, X-RateLimit-Remaining, X-RateLimit-Reset';
-      
-      if (origin) {
+      if (isCredentialOrigin) {
+        corsHeaders['Access-Control-Allow-Origin'] = origin;
         corsHeaders['Access-Control-Allow-Credentials'] = 'true';
+      } else {
+        // For the Flutter app (which doesn't use cookies), be permissive
+        // If origin is present, echo it back (standard for modern CORS)
+        // If it's null (local file) or missing, use *
+        corsHeaders['Access-Control-Allow-Origin'] = origin || '*';
       }
+
+      corsHeaders['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
+      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, Origin, User-Agent, X-CSRF-Token, X-Requested-With, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Allow-Headers, x-client-info';
+      corsHeaders['Access-Control-Max-Age'] = '86400';
+      corsHeaders['Access-Control-Expose-Headers'] = 'Content-Length, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After';
     }
 
     // Handle preflight OPTIONS requests
