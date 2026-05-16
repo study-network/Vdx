@@ -88,6 +88,14 @@ export async function GET(request: Request) {
                                 fetchHeaders[k] = routeConfig.headers[k];
                             }
                         }
+                        // If batchesApi is self-referencing (calls our own Vercel deployment),
+                        // we must pass the internal API key so securedHandler allows it through
+                        const isSelfRef = fetchUrl.includes('vidya-x-application.vercel.app') ||
+                            fetchUrl.includes('localhost') ||
+                            fetchUrl.includes('127.0.0.1');
+                        if (isSelfRef && process.env.API_SECRET_KEY) {
+                            fetchHeaders['x-api-key'] = process.env.API_SECRET_KEY;
+                        }
 
                         const externalRes = await fetch(fetchUrl, {
                             method: 'GET',
@@ -140,6 +148,14 @@ export async function GET(request: Request) {
                     }
 
                     const mappedBatches = allBatches.map((batch: any, index: number) => {
+                        // Already-normalized batches (e.g. from Selection Way aggregate) — pass through directly
+                        if (batch.source === 'selectionway' || batch.source === 'internal') {
+                            return {
+                                ...batch,
+                                appId: appId,
+                                bannerImage: batch.bannerImage || batch.banner || '',
+                            };
+                        }
                         const imageUrl = batch.imageUrl || batch.bannerImageUrl || batch.previewImage || batch.bannerImage || batch.banner || batch.image || batch.thumbnail || batch.thumbnailUrl || batch.coverImage || batch.coverImageUrl || batch.imgUrl || batch.photo || batch.batchImage || batch.courseImage || batch.icon || batch.iconUrl || batch.batchIcon || batch.images?.banner || batch.images?.thumbnail || batch.media?.banner || batch.media?.image || '';
                         return {
                             id: batch.batchId || batch._id || batch.id || batch.slug || `ext-${index}`,

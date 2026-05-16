@@ -200,6 +200,11 @@ export async function GET(request: Request) {
             }
         }
 
+        // Inject internal API key for self-referencing routes (e.g. Selection Way)
+        if (route.isSelfRef && process.env.API_SECRET_KEY) {
+            normalizedHeaders.set('x-api-key', process.env.API_SECRET_KEY);
+        }
+
         let fetchOptions: RequestInit = {
             method: route.method || 'GET',
             headers: normalizedHeaders,
@@ -424,6 +429,11 @@ export async function GET(request: Request) {
                         type: contentType === 'videos' ? 'lecture' : contentType === 'notes' ? 'notes' : contentType === 'modules' ? 'modules' : 'dpp'
                     };
                 });
+            }
+
+            // Handle Selection Way subjects — batch-contents returns {batchId, courseTitle, subjects: [...]}
+            if (routeKey === 'subjects' && extractedData && !Array.isArray(extractedData) && extractedData.subjects) {
+                extractedData = extractedData.subjects;
             }
 
             // Handle Next Toppers video details mapping
