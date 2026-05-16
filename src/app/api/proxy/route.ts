@@ -7,6 +7,7 @@ import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { decryptData } from '@/lib/decrypt';
 import { getUpstreamBaseUrl } from '@/lib/upstream';
 import { createHash } from 'crypto';
+import { decryptSelectionWayPayload } from '@/lib/selection-way-crypto';
 
 // Apps that use the course.nexttoppers.com / test.nexttoppers.com API platform
 // Both Next Toppers and Mission Jeet share this same upstream API structure
@@ -431,9 +432,31 @@ export async function GET(request: Request) {
                 });
             }
 
-            // Handle Selection Way subjects — batch-contents returns {batchId, courseTitle, subjects: [...]}
-            if (routeKey === 'subjects' && extractedData && !Array.isArray(extractedData) && extractedData.subjects) {
-                extractedData = extractedData.subjects;
+            // Handle Selection Way subjects — sw.nextmate.site returns encrypted { classes: { course, classes: [...topics] } }
+            if (isSelectionWay(appId) && routeKey === 'subjects') {
+                // externalData is now decrypted: { batchId, totalClasses, classes: { course, classes: [{topicId, topicName, classes:[lectures]}] } }
+                const topics = externalData?.classes?.classes || externalData?.subjects || [];
+                extractedData = topics.map((topic: any) => ({
+                    id: topic.topicId,
+                    name: topic.topicName,
+                    title: topic.topicName,
+                    chapters: (topic.classes || []).map((lecture: any) => ({
+                        id: lecture._id || lecture.classId,
+                        title: lecture.title || lecture.description,
+                        description: lecture.description || '',
+                        teacherName: lecture.teacherName || lecture.teacher || '',
+                        videoUrl: lecture.class_link || '',
+                        class_link: lecture.class_link || '',
+                        startDate: lecture.startDate || '',
+                        isLive: lecture.isLive ?? false,
+                        isFree: lecture.isFree ?? false,
+                        pdfs: (lecture.classPdf || []).map((pdf: any) => ({
+                            name: pdf.name || 'Notes',
+                            url: pdf.url || '',
+                        })),
+                        source: 'selectionway',
+                    })),
+                }));
             }
 
             // Handle Next Toppers video details mapping
