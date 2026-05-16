@@ -13,7 +13,9 @@ export async function middleware(request: NextRequest) {
     const origin = request.headers.get('origin') || '';
     
     // Check if origin is allowed (be permissive for localhost in dev)
-    const isLocalhost = origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1');
+    const isLocalhost = origin.startsWith('http://localhost') || 
+                       origin.startsWith('http://127.0.0.1') || 
+                       origin === 'null';
     const allowedOrigins = [
       process.env.NEXT_PUBLIC_APP_URL || '',
       'https://vidya-x-application.vercel.app',
@@ -25,13 +27,17 @@ export async function middleware(request: NextRequest) {
       origin === allowed || origin === allowed + '/'
     );
 
-    const corsHeaders: Record<string, string> = {};
+    const corsHeaders: Record<string, string> = {
+      'Vary': 'Origin',
+    };
+
     if (isAllowed) {
       // For credentials to work, origin must not be '*'
       corsHeaders['Access-Control-Allow-Origin'] = origin || '*';
       corsHeaders['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
-      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, Origin, User-Agent, X-CSRF-Token, X-Requested-With, Access-Control-Request-Method, Access-Control-Request-Headers';
+      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, Origin, User-Agent, X-CSRF-Token, X-Requested-With, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Allow-Headers';
       corsHeaders['Access-Control-Max-Age'] = '86400';
+      corsHeaders['Access-Control-Expose-Headers'] = 'Content-Length, X-RateLimit-Remaining, X-RateLimit-Reset';
       
       if (origin) {
         corsHeaders['Access-Control-Allow-Credentials'] = 'true';
