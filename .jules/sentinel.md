@@ -1,4 +1,4 @@
-## 2024-05-14 - Removed Client-Side Debug Info Exposure
-**Vulnerability:** The application was conditionally exposing sensitive debug information (including request URLs, headers, bodies, and stack traces) to the client in API responses when `process.env.NODE_ENV === 'development'`.
-**Learning:** Conditionally exposing detailed debug information based on environment variables is a risk, as environment misconfigurations can lead to severe data leaks in production or staging environments.
-**Prevention:** Always log detailed debug information server-side (e.g., using `console.error`) and never include it in the response payload sent to the client, regardless of the environment. The client should only receive generic error messages (e.g., "Internal server error").
+## 2024-05-16 - SSRF in test-api Route
+**Vulnerability:** The `/api/test-api` route accepted arbitrary URLs via a POST request body and fetched them server-side without any authentication checks, creating a Server-Side Request Forgery (SSRF) and open proxy risk.
+**Learning:** This existed because the route is likely a development or admin tool meant for testing external APIs, but it was left completely exposed without using the standard `securedHandler` middleware applied to other sensitive routes.
+**Prevention:** All API routes that perform server-side actions, especially outbound network requests or database mutations, must be wrapped in `securedHandler` and enforce `{ adminOnly: true }` if they are intended as administrative tools.
