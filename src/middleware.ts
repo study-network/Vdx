@@ -15,14 +15,16 @@ export async function middleware(request: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL || '',
       'http://localhost:3000',
       'http://localhost:8080',
+      'http://127.0.0.1:8080',
     ].filter(Boolean);
 
     const isAllowed = allowedOrigins.includes(origin) || !origin;
     const corsHeaders: Record<string, string> = {};
     if (isAllowed) {
       corsHeaders['Access-Control-Allow-Origin'] = origin || '*';
-      corsHeaders['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS';
-      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization';
+      corsHeaders['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
+      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, X-CSRF-Token, X-Requested-With';
+      corsHeaders['Access-Control-Allow-Credentials'] = 'true';
       corsHeaders['Access-Control-Max-Age'] = '86400';
     }
 
