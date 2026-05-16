@@ -5,6 +5,20 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { autoDecrypt } from '@/lib/decrypt';
 import { securedHandler } from '@/lib/api-auth';
+import pwBatchesData from '@/data/pw-batches.json';
+
+// ── PW static batch list (10 080 batches, loaded once at module init) ─────────
+const PW_APP_ID = '2bc0852a-9439-476d-80ef-6c1889e1f913';
+const PW_ALL_BATCHES = pwBatchesData as Array<Record<string, any>>;
+const PW_TOTAL = PW_ALL_BATCHES.length;
+const PW_PAGE_SIZE = 20;
+
+function matchesPWBatch(batch: Record<string, any>, q: string): boolean {
+    const name = (batch.batchName ?? '').toLowerCase();
+    const by = (batch.byName ?? '').toLowerCase();
+    const lang = (batch.language ?? '').toLowerCase();
+    return name.includes(q) || by.includes(q) || lang.includes(q);
+}
 
 // GET: Fetch batches - either from our DB or proxied from an external API
 export async function GET(request: Request) {
@@ -23,6 +37,62 @@ export async function GET(request: Request) {
                 if (error) throw error;
                 return NextResponse.json({ success: true, count: batches?.length || 0, data: batches });
             }
+
+            // ── PW early-exit: serve from static JSON, no external API needed ──────
+            if (appId === PW_APP_ID) {
+                const page = Math.max(1, parseInt(reqPage ?? '1', 10) || 1);
+                const limit = PW_PAGE_SIZE;
+                const search = reqSearch?.trim().toLowerCase() ?? '';
+
+                const filtered = search
+                    ? PW_ALL_BATCHES.filter((b) => matchesPWBatch(b, search))
+                    : PW_ALL_BATCHES;
+
+                const total = filtered.length;
+                const start = (page - 1) * limit;
+                const pageData = filtered.slice(start, start + limit);
+
+                const mapped = pageData.map((b) => ({
+                    id: b.batchId ?? b._id,
+                    title: b.batchName ?? 'Untitled',
+                    description: b.byName ?? '',
+                    instructor: b.byName ?? 'Physics Wallah',
+                    price: String(b.batchPrice ?? 0),
+                    status: 'LIVE',
+                    bannerImage: b.batchImage ?? '',
+                    appId: PW_APP_ID,
+                    source: 'external',
+                    externalId: b.batchId ?? b._id,
+                    slug: '',
+                    language: b.language ?? 'Hinglish',
+                    classInfo: '',
+                    startDate: b.startDate ?? '',
+                    endDate: b.endDate ?? '',
+                    feeType: 'FREE',
+                    enrollmentCount: 0,
+                    template: b.template ?? 'NORMAL',
+                    isExternal: true,
+                }));
+
+                return NextResponse.json({
+                    success: true,
+                    count: mapped.length,
+                    data: mapped,
+                    totalItems: total,
+                    totalAll: PW_TOTAL,
+                    pagination: {
+                        page,
+                        limit,
+                        total,
+                        totalPages: Math.ceil(total / limit),
+                        hasMore: page < Math.ceil(total / limit),
+                    },
+                    source: 'static',
+                }, {
+                    headers: { 'Cache-Control': 'public, max-age=300, stale-while-revalidate=600' },
+                });
+            }
+            // ── End PW early-exit ─────────────────────────────────────────────────
 
             const { data: app, error: appError } = await supabaseAdmin
                 .from('apps')
