@@ -437,31 +437,41 @@ export async function GET(request: Request) {
                 });
             }
 
-            // Handle Selection Way subjects — sw.nextmate.site returns encrypted { classes: { course, classes: [...topics] } }
+            // Handle Selection Way subjects — sw.nextmate.site returns AES-256-GCM encrypted payload
             if (isSelectionWay(appId) && routeKey === 'subjects') {
-                // externalData is now decrypted: { batchId, totalClasses, classes: { course, classes: [{topicId, topicName, classes:[lectures]}] } }
-                const topics = externalData?.classes?.classes || externalData?.subjects || [];
-                extractedData = topics.map((topic: any) => ({
-                    id: topic.topicId,
-                    name: topic.topicName,
-                    title: topic.topicName,
-                    chapters: (topic.classes || []).map((lecture: any) => ({
-                        id: lecture._id || lecture.classId,
-                        title: lecture.title || lecture.description,
-                        description: lecture.description || '',
-                        teacherName: lecture.teacherName || lecture.teacher || '',
-                        videoUrl: lecture.class_link || '',
-                        class_link: lecture.class_link || '',
-                        startDate: lecture.startDate || '',
-                        isLive: lecture.isLive ?? false,
-                        isFree: lecture.isFree ?? false,
-                        pdfs: (lecture.classPdf || []).map((pdf: any) => ({
-                            name: pdf.name || 'Notes',
-                            url: pdf.url || '',
+                try {
+                    // externalData at this point is the raw encrypted object: { algo, iv, authTag, cipherText }
+                    // Decrypt it first before extracting topics
+                    const decryptedSW = decryptSelectionWayPayload(externalData);
+                    // Decrypted structure: { batchId, totalClasses, classes: { course, classes: [{topicId, topicName, classes:[...lectures]}] } }
+                    const topics: any[] = decryptedSW?.classes?.classes || decryptedSW?.subjects || [];
+                    extractedData = topics.map((topic: any) => ({
+                        id: topic.topicId,
+                        name: topic.topicName,
+                        title: topic.topicName,
+                        subject: topic.topicName,
+                        lectureCount: (topic.classes || []).length,
+                        chapters: (topic.classes || []).map((lecture: any) => ({
+                            id: lecture._id || lecture.classId,
+                            title: lecture.title || lecture.description,
+                            description: lecture.description || '',
+                            teacherName: lecture.teacherName || lecture.teacher || '',
+                            videoUrl: lecture.class_link || '',
+                            class_link: lecture.class_link || '',
+                            startDate: lecture.startDate || '',
+                            isLive: lecture.isLive ?? false,
+                            isFree: lecture.isFree ?? false,
+                            pdfs: (lecture.classPdf || []).map((pdf: any) => ({
+                                name: pdf.name || 'Notes',
+                                url: pdf.url || '',
+                            })),
+                            source: 'selectionway',
                         })),
-                        source: 'selectionway',
-                    })),
-                }));
+                    }));
+                } catch (swDecryptError: any) {
+                    console.error('[proxy] SW subjects decryption failed:', swDecryptError.message);
+                    return NextResponse.json({ success: false, error: 'Failed to decrypt SW subjects' }, { status: 502 });
+                }
             }
 
             // Handle Next Toppers video details mapping
