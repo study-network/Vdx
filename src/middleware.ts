@@ -50,14 +50,17 @@ export async function middleware(request: NextRequest) {
       }
 
       corsHeaders['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
-      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, Origin, User-Agent, X-CSRF-Token, X-Requested-With, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Allow-Headers, x-client-info';
+      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, Origin, User-Agent, X-CSRF-Token, X-Requested-With, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Allow-Headers, x-client-info, x-supabase-auth, Range';
       corsHeaders['Access-Control-Max-Age'] = '86400';
-      corsHeaders['Access-Control-Expose-Headers'] = 'Content-Length, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After';
+      corsHeaders['Access-Control-Expose-Headers'] = 'Content-Length, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After, Content-Range, Accept-Ranges';
     }
 
     // Handle preflight OPTIONS requests
     if (request.method === 'OPTIONS') {
-      return new NextResponse(null, { status: 200, headers: corsHeaders });
+      const response = new NextResponse(null, { status: 204, headers: corsHeaders });
+      // Support for local network development
+      response.headers.set('Access-Control-Allow-Private-Network', 'true');
+      return response;
     }
 
     const response = NextResponse.next();
