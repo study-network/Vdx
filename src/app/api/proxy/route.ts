@@ -134,6 +134,112 @@ export async function GET(request: Request) {
         }
 
         const cacheKey = makeCacheKey(appId, routeKey, searchParams);
+        // -- Selection Way early-exit: bypass Supabase route lookup --------------
+        // SW subjects/chapters/chapterDetails all come from one encrypted API.
+        // No apiConfig.routes needed in Supabase.
+        if (isSelectionWay(appId) && (routeKey === 'subjects' || routeKey === 'chapters' || routeKey === 'chapterDetails')) {
+            const batchId = sanitizeParam(searchParams.get('batch_id') || searchParams.get('batchId'));
+            if (!batchId) {
+                return NextResponse.json({ success: false, error: 'batch_id is required for Selection Way' }, { status: 400 });
+            }
+
+            const swCached = await getCachedResponse(cacheKey);
+            if (swCached) {
+                return NextResponse.json({ success: true, data: swCached, source: 'cache', routeKey });
+            }
+
+            try {
+                const swRes = await fetch(`https://sw.nextmate.site/api/batch-contents?id=${encodeURIComponent(batchId)}`, {
+                    headers: {
+                        'accept': 'application/json',
+                        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
+                        'cache-control': 'no-cache',
+                    },
+                    signal: AbortSignal.timeout(20000),
+                });
+
+                if (!swRes.ok) throw new Error(`SW upstream returned ${swRes.status}`);
+
+                const encryptedPayload = await swRes.json();
+                const decryptedSW = decryptSelectionWayPayload(encryptedPayload);
+                const allTopics: any[] = decryptedSW?.classes?.classes || [];
+
+                const normalizeLecture = (lecture: any) => ({
+                    id: lecture._id || lecture.classId,
+                    name: lecture.title || lecture.description || 'Lecture',
+                    title: lecture.title || lecture.description || 'Lecture',
+                    topic: lecture.title || lecture.description || 'Lecture',
+                    description: lecture.description || '',
+                    teacherName: lecture.teacherName || lecture.teacher || '',
+                    videoUrl: lecture.class_link || '',
+                    class_link: lecture.class_link || '',
+                    url: lecture.class_link || '',
+                    hls: lecture.class_link || '',
+                    duration: lecture.duration || 0,
+                    startDate: lecture.startDate || '',
+                    isLive: lecture.isLive ?? false,
+                    isFree: lecture.isFree ?? false,
+                    mp4Recordings: (lecture.mp4Recordings || []).map((r: any) => ({
+                        url: r.url, quality: r.quality, size: r.size,
+                    })),
+                    pdfs: (lecture.classPdf || []).map((pdf: any) => ({
+                        name: pdf.name || 'Notes', url: pdf.url || '',
+                    })),
+                    classTest: (lecture.classTest || []).map((t: any) => ({
+                        name: t.name || 'Test', seriesId: t.seriesId,
+                    })),
+                    source: 'selectionway',
+                });
+
+                let resultData: any;
+
+                if (routeKey === 'subjects') {
+                    resultData = allTopics.map((topic: any) => ({
+                        id: topic.topicId,
+                        name: topic.topicName,
+                        title: topic.topicName,
+                        subject: topic.topicName,
+                        lectureCount: (topic.classes || []).length,
+                        chapters: (topic.classes || []).map(normalizeLecture),
+                    }));
+                } else if (routeKey === 'chapters') {
+                    const subjectId = sanitizeParam(searchParams.get('subject_id') || searchParams.get('subjectId'));
+                    const topic = allTopics.find((t: any) => t.topicId === subjectId);
+                    resultData = topic ? (topic.classes || []).map(normalizeLecture) : [];
+                } else {
+                    // chapterDetails
+                    const chapterId = sanitizeParam(searchParams.get('chapter_id') || searchParams.get('chapterId'));
+                    const contentType = sanitizeParam(searchParams.get('contentType')) || 'videos';
+                    let foundLecture: any = null;
+                    for (const topic of allTopics) {
+                        foundLecture = (topic.classes || []).find((l: any) =>
+                            l._id === chapterId || l.classId === chapterId
+                        );
+                        if (foundLecture) break;
+                    }
+                    if (!foundLecture) {
+                        resultData = [];
+                    } else if (contentType === 'notes') {
+                        resultData = (foundLecture.classPdf || []).map((pdf: any) => ({
+                            id: pdf.url, topic: pdf.name || 'Notes', title: pdf.name || 'Notes',
+                            url: pdf.url, pdfUrl: pdf.url, type: 'notes', source: 'selectionway',
+                        }));
+                    } else {
+                        resultData = [normalizeLecture(foundLecture)];
+                    }
+                }
+
+                void setCachedResponse(cacheKey, `sw:batch-contents:${batchId}`, resultData);
+                return NextResponse.json({ success: true, data: resultData, source: 'external', routeKey });
+
+            } catch (swErr: any) {
+                console.error('[proxy] SW early-exit failed:', swErr.message);
+                const cached = await getCachedResponse(cacheKey);
+                if (cached) return NextResponse.json({ success: true, data: cached, source: 'cache', routeKey });
+                return NextResponse.json({ success: false, error: `SW fetch failed: ${swErr.message}` }, { status: 502 });
+            }
+        }
+
 
         const { data: app, error: appError } = await supabaseAdmin
             .from('apps')
@@ -437,40 +543,95 @@ export async function GET(request: Request) {
                 });
             }
 
-            // Handle Selection Way subjects — sw.nextmate.site returns AES-256-GCM encrypted payload
-            if (isSelectionWay(appId) && routeKey === 'subjects') {
+            // ── Selection Way: all content comes from one encrypted batch-contents API ──
+            // subjects  → list of topics (each with embedded lectures)
+            // chapters  → lectures for a given topicId (subject_id param)
+            // chapterDetails / videos → single lecture's video + PDF data
+            if (isSelectionWay(appId) && (routeKey === 'subjects' || routeKey === 'chapters' || routeKey === 'chapterDetails')) {
                 try {
-                    // externalData at this point is the raw encrypted object: { algo, iv, authTag, cipherText }
-                    // Decrypt it first before extracting topics
                     const decryptedSW = decryptSelectionWayPayload(externalData);
-                    // Decrypted structure: { batchId, totalClasses, classes: { course, classes: [{topicId, topicName, classes:[...lectures]}] } }
-                    const topics: any[] = decryptedSW?.classes?.classes || decryptedSW?.subjects || [];
-                    extractedData = topics.map((topic: any) => ({
-                        id: topic.topicId,
-                        name: topic.topicName,
-                        title: topic.topicName,
-                        subject: topic.topicName,
-                        lectureCount: (topic.classes || []).length,
-                        chapters: (topic.classes || []).map((lecture: any) => ({
-                            id: lecture._id || lecture.classId,
-                            title: lecture.title || lecture.description,
-                            description: lecture.description || '',
-                            teacherName: lecture.teacherName || lecture.teacher || '',
-                            videoUrl: lecture.class_link || '',
-                            class_link: lecture.class_link || '',
-                            startDate: lecture.startDate || '',
-                            isLive: lecture.isLive ?? false,
-                            isFree: lecture.isFree ?? false,
-                            pdfs: (lecture.classPdf || []).map((pdf: any) => ({
-                                name: pdf.name || 'Notes',
-                                url: pdf.url || '',
-                            })),
-                            source: 'selectionway',
+                    const allTopics: any[] = decryptedSW?.classes?.classes || [];
+
+                    const normalizeLecture = (lecture: any) => ({
+                        id: lecture._id || lecture.classId,
+                        name: lecture.title || lecture.description || 'Lecture',
+                        title: lecture.title || lecture.description || 'Lecture',
+                        topic: lecture.title || lecture.description || 'Lecture',
+                        description: lecture.description || '',
+                        teacherName: lecture.teacherName || lecture.teacher || '',
+                        videoUrl: lecture.class_link || '',
+                        class_link: lecture.class_link || '',
+                        url: lecture.class_link || '',
+                        hls: lecture.class_link || '',
+                        duration: lecture.duration || 0,
+                        startDate: lecture.startDate || '',
+                        isLive: lecture.isLive ?? false,
+                        isFree: lecture.isFree ?? false,
+                        mp4Recordings: (lecture.mp4Recordings || []).map((r: any) => ({
+                            url: r.url,
+                            quality: r.quality,
+                            size: r.size,
                         })),
-                    }));
+                        pdfs: (lecture.classPdf || []).map((pdf: any) => ({
+                            name: pdf.name || 'Notes',
+                            url: pdf.url || '',
+                        })),
+                        classTest: (lecture.classTest || []).map((t: any) => ({
+                            name: t.name || 'Test',
+                            seriesId: t.seriesId,
+                        })),
+                        source: 'selectionway',
+                    });
+
+                    if (routeKey === 'subjects') {
+                        // Return topics as subjects, each with embedded chapters (lectures)
+                        extractedData = allTopics.map((topic: any) => ({
+                            id: topic.topicId,
+                            name: topic.topicName,
+                            title: topic.topicName,
+                            subject: topic.topicName,
+                            lectureCount: (topic.classes || []).length,
+                            chapters: (topic.classes || []).map(normalizeLecture),
+                        }));
+
+                    } else if (routeKey === 'chapters') {
+                        // subject_id = topicId — return its lectures as "chapters"
+                        const subjectId = sanitizeParam(searchParams.get('subject_id') || searchParams.get('subjectId'));
+                        const topic = allTopics.find((t: any) => t.topicId === subjectId);
+                        extractedData = topic ? (topic.classes || []).map(normalizeLecture) : [];
+
+                    } else if (routeKey === 'chapterDetails') {
+                        // chapter_id = lecture _id — return single lecture's video + notes
+                        const chapterId = sanitizeParam(searchParams.get('chapter_id') || searchParams.get('chapterId'));
+                        const contentType = sanitizeParam(searchParams.get('contentType')) || 'videos';
+                        let foundLecture: any = null;
+                        for (const topic of allTopics) {
+                            foundLecture = (topic.classes || []).find((l: any) =>
+                                l._id === chapterId || l.classId === chapterId
+                            );
+                            if (foundLecture) break;
+                        }
+
+                        if (!foundLecture) {
+                            extractedData = [];
+                        } else if (contentType === 'notes') {
+                            extractedData = (foundLecture.classPdf || []).map((pdf: any) => ({
+                                id: pdf.url,
+                                topic: pdf.name || 'Notes',
+                                title: pdf.name || 'Notes',
+                                url: pdf.url,
+                                pdfUrl: pdf.url,
+                                type: 'notes',
+                                source: 'selectionway',
+                            }));
+                        } else {
+                            // videos (default) — return the lecture itself as a single-item list
+                            extractedData = [normalizeLecture(foundLecture)];
+                        }
+                    }
                 } catch (swDecryptError: any) {
-                    console.error('[proxy] SW subjects decryption failed:', swDecryptError.message);
-                    return NextResponse.json({ success: false, error: 'Failed to decrypt SW subjects' }, { status: 502 });
+                    console.error('[proxy] SW decryption failed:', swDecryptError.message);
+                    return NextResponse.json({ success: false, error: 'Failed to decrypt SW batch contents' }, { status: 502 });
                 }
             }
 
