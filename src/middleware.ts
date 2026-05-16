@@ -8,38 +8,47 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // API routes: add security headers + CORS (auth handled per-route by securedHandler)
-  if (pathname.startsWith('/api/')) {
+  if (pathname === '/api' || pathname.startsWith('/api/')) {
     // CORS — allow from app and admin panel origins
     const origin = request.headers.get('origin') || '';
+    
+    // Check if origin is allowed (be permissive for localhost in dev)
+    const isLocalhost = origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1');
     const allowedOrigins = [
       process.env.NEXT_PUBLIC_APP_URL || '',
+      'https://vidya-x-application.vercel.app',
       'http://localhost:3000',
       'http://localhost:8080',
-      'http://127.0.0.1:8080',
     ].filter(Boolean);
 
-    const isAllowed = allowedOrigins.includes(origin) || !origin;
+    const isAllowed = isLocalhost || !origin || allowedOrigins.some(allowed => 
+      origin === allowed || origin === allowed + '/'
+    );
+
     const corsHeaders: Record<string, string> = {};
     if (isAllowed) {
+      // For credentials to work, origin must not be '*'
       corsHeaders['Access-Control-Allow-Origin'] = origin || '*';
       corsHeaders['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
-      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, X-CSRF-Token, X-Requested-With';
-      corsHeaders['Access-Control-Allow-Credentials'] = 'true';
+      corsHeaders['Access-Control-Allow-Headers'] = 'Content-Type, x-api-key, X-Anon-Id, Authorization, Accept, Origin, User-Agent, X-CSRF-Token, X-Requested-With, Access-Control-Request-Method, Access-Control-Request-Headers';
       corsHeaders['Access-Control-Max-Age'] = '86400';
+      
+      if (origin) {
+        corsHeaders['Access-Control-Allow-Credentials'] = 'true';
+      }
     }
 
-    // Handle preflight OPTIONS requests — must return 200 with CORS headers
+    // Handle preflight OPTIONS requests
     if (request.method === 'OPTIONS') {
       return new NextResponse(null, { status: 200, headers: corsHeaders });
     }
 
     const response = NextResponse.next();
-    // Security headers
+    // Security headers (standard best practices)
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set('X-Frame-Options', 'DENY');
     response.headers.set('X-XSS-Protection', '1; mode=block');
     response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
     // Apply CORS headers to actual response
     for (const [key, value] of Object.entries(corsHeaders)) {
