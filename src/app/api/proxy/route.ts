@@ -137,7 +137,7 @@ export async function GET(request: Request) {
         // -- Selection Way early-exit: bypass Supabase route lookup --------------
         // SW subjects/chapters/chapterDetails all come from one encrypted API.
         // No apiConfig.routes needed in Supabase.
-        if (isSelectionWay(appId) && (routeKey === 'subjects' || routeKey === 'chapters' || routeKey === 'chapterDetails')) {
+        if (isSelectionWay(appId) && (routeKey === 'subjects' || routeKey === 'chapters' || routeKey === 'chapterDetails' || routeKey === 'videoDetails')) {
             const batchId = sanitizeParam(searchParams.get('batch_id') || searchParams.get('batchId'));
             if (!batchId) {
                 return NextResponse.json({ success: false, error: 'batch_id is required for Selection Way' }, { status: 400 });
@@ -206,8 +206,7 @@ export async function GET(request: Request) {
                     const subjectId = sanitizeParam(searchParams.get('subject_id') || searchParams.get('subjectId'));
                     const topic = allTopics.find((t: any) => t.topicId === subjectId);
                     resultData = topic ? (topic.classes || []).map(normalizeLecture) : [];
-                } else {
-                    // chapterDetails
+                } else if (routeKey === 'chapterDetails') {
                     const chapterId = sanitizeParam(searchParams.get('chapter_id') || searchParams.get('chapterId'));
                     const contentType = sanitizeParam(searchParams.get('contentType')) || 'videos';
                     let foundLecture: any = null;
@@ -227,6 +226,53 @@ export async function GET(request: Request) {
                     } else {
                         resultData = [normalizeLecture(foundLecture)];
                     }
+                } else {
+                    // videoDetails — called by VideoService.resolveVideo() for lecture playback
+                    // Flutter sends: content_id = lecture._id, batch_id = batchId
+                    const contentId = sanitizeParam(
+                        searchParams.get('content_id') || searchParams.get('contentId') ||
+                        searchParams.get('chapter_id') || searchParams.get('chapterId')
+                    );
+                    let foundLecture: any = null;
+                    for (const topic of allTopics) {
+                        foundLecture = (topic.classes || []).find((l: any) =>
+                            l._id === contentId || l.classId === contentId
+                        );
+                        if (foundLecture) break;
+                    }
+                    if (!foundLecture) {
+                        return NextResponse.json({ success: false, error: `Lecture ${contentId} not found in batch` }, { status: 404 });
+                    }
+
+                    // Pick best available HLS URL
+                    // class_link is the primary HLS stream; fall back to highest-quality mp4
+                    let hlsUrl: string = foundLecture.class_link || '';
+                    let dashUrl = '';
+
+                    // If class_link is empty, use mp4Recordings as direct HLS fallback
+                    if (!hlsUrl && foundLecture.mp4Recordings?.length) {
+                        const recs: any[] = foundLecture.mp4Recordings;
+                        // Pick highest quality (largest size or last entry)
+                        const best = recs[recs.length - 1];
+                        hlsUrl = best?.url || '';
+                    }
+
+                    if (!hlsUrl) {
+                        return NextResponse.json({ success: false, error: 'No playable URL for this lecture' }, { status: 404 });
+                    }
+
+                    // Return in the exact format VideoService._parseResponse() expects:
+                    // data.hls.url → hlsUrl,  data.dash.url → dashUrl
+                    resultData = {
+                        hls: { url: hlsUrl },
+                        dash: { url: dashUrl },
+                        source: 'selectionway',
+                        lectureTitle: foundLecture.title || foundLecture.description || '',
+                        isLive: foundLecture.isLive ?? false,
+                        pdfs: (foundLecture.classPdf || []).map((pdf: any) => ({
+                            name: pdf.name || 'Notes', url: pdf.url || '',
+                        })),
+                    };
                 }
 
                 void setCachedResponse(cacheKey, `sw:batch-contents:${batchId}`, resultData);
