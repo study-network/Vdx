@@ -49,9 +49,9 @@ const FALLBACK_APP_CONFIGS: Record<string, any> = {
                 "user_id": "3186295",
                 "version": "1",
                 "platform": "3",
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
                 "content-type": "application/json",
-                "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjozMjQ1MDMzLCJhcHBfaWQiOiIxNzcyMTAwNjAwIiwiZGV2aWNlX2lkIjoiNzZjYjlmMGYtNzQ0Ni00ZTJlLThmMjUtOGJmOTJjMTlhMzIzIiwicGxhdGZvcm0iOiIzIiwidXNlcl90eXBlIjoxLCJpYXQiOjE3NzgyMDg4NzQsImV4cCI6MTc4MDgwMDg3NH0.PYW_poPgm1rEUhf6U7x6TJ_2t4eDQgRTxpCms3X0iL8"
+                "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjozMjQ1MDMzLCJhcHBfaWQiOiIxNzcyMTAwNjAwIiwiZGV2aWNlX2lkIjoiMTQ0N2Y0MjYtZjg4Yy00NTNkLTk0NTgtOWM2Y2ZkM2VhMDY4IiwicGxhdGZvcm0iOiIzIiwidXNlcl90eXBlIjoxLCJpYXQiOjE3Nzg4NTc2ODIsImV4cCI6MTc4MTQ0OTY4Mn0.XrQ2a-xFIP5GFy2mloA0H6lMc5v5ahuSwqdHLn7cHOo"
             }
         }
     ]
@@ -426,14 +426,33 @@ export async function GET(request: Request) {
                 });
             }
 
-                        // Handle Next Toppers video details mapping
+            // Handle Next Toppers video details mapping
             if (isNextToppersPlatform(appId) && routeKey === 'videoDetails' && extractedData) {
                 const fileUrl = extractedData.file_url || extractedData.url || '';
+                const isDrm = extractedData.is_drm === 1;
                 
                 // Construct format expected by Flutter VideoService
                 extractedData = {
                     hls: { url: fileUrl },
-                    dash: { url: '', drmDetails: { keys: [] } }
+                    dash: { url: isDrm ? fileUrl : '', drmDetails: { keys: [] } },
+                    // Also expose raw fields for fallback
+                    file_url: fileUrl,
+                    title: extractedData.title || '',
+                    duration: extractedData.duration || '0',
+                    file_type: extractedData.file_type || 2,
+                };
+            }
+
+            // Handle Next Toppers contentDetails (notes/PDF)
+            if (isNextToppersPlatform(appId) && routeKey === 'contentDetails' && extractedData) {
+                const fileUrl = extractedData.file_url || extractedData.url || '';
+                extractedData = {
+                    ...extractedData,
+                    // Normalize for Flutter PDF viewer
+                    pdfUrl: fileUrl,
+                    url: fileUrl,
+                    file_url: fileUrl,
+                    title: extractedData.title || '',
                 };
             }
 
