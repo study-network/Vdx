@@ -62,6 +62,11 @@ function isNextToppersPlatform(appId: string): boolean {
     return NEXTTOPPERS_PLATFORM_APPS.has(appId);
 }
 
+const SELECTION_WAY_APP_ID = '1e85504b-dedb-44c0-bd89-4f85287c965c';
+function isSelectionWay(appId: string): boolean {
+    return appId === SELECTION_WAY_APP_ID;
+}
+
 // ── Cache helpers ──────────────────────────────────────
 function makeCacheKey(appId: string, routeKey: string, params: URLSearchParams): string {
     const relevant: string[] = [];
