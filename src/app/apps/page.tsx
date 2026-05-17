@@ -10,7 +10,7 @@ export default function ManageAppsPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingApp, setEditingApp] = useState<any>(null);
 
-    const emptyApp = { title: '', description: '', version: '1.0.0', status: 'DRAFT', installs: '0', iconUrl: '' };
+    const emptyApp = { title: '', description: '', version: '1.0.0', status: 'DRAFT', badge: 'NONE', installs: '0', iconUrl: '' };
     const [formData, setFormData] = useState(emptyApp);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,6 +41,7 @@ export default function ManageAppsPage() {
             description: app.description || '',
             version: app.version || '1.0.0',
             status: app.status || 'DRAFT',
+            badge: app.badge || 'NONE',
             installs: app.installs?.toString() || '0',
             iconUrl: app.iconUrl || '',
         });
@@ -170,7 +171,7 @@ export default function ManageAppsPage() {
                                 <label className="block text-sm font-semibold text-slate-700 mb-1">Description</label>
                                 <textarea required value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} rows={3} className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]" placeholder="Short description about the app capabilities" />
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-3 gap-4">
                                 <div>
                                     <label className="block text-sm font-semibold text-slate-700 mb-1">Version</label>
                                     <input required value={formData.version} onChange={e => setFormData({ ...formData, version: e.target.value })} type="text" className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]" placeholder="1.0.0" />
@@ -181,6 +182,15 @@ export default function ManageAppsPage() {
                                         <option value="DRAFT">DRAFT</option>
                                         <option value="UPCOMING">UPCOMING</option>
                                         <option value="LIVE">LIVE</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-semibold text-slate-700 mb-1">Badge</label>
+                                    <select value={formData.badge} onChange={e => setFormData({ ...formData, badge: e.target.value })} className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]">
+                                        <option value="NONE">NONE</option>
+                                        <option value="NEW">NEW</option>
+                                        <option value="HOT">HOT</option>
+                                        <option value="POPULAR">POPULAR</option>
                                     </select>
                                 </div>
                             </div>
