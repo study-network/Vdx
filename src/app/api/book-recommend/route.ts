@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { sanitizeParam } from '@/lib/api-auth';
 
+// Simple in-memory cache for Serverless warm invocations
+let cachedBooks: any[] | null = null;
+let cacheTimestamp = 0;
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
 /**
  * Book Recommendation Algorithm API
  * Returns personalized book sections based on user's class & fieldOfStudy
@@ -39,15 +44,22 @@ export async function GET(request: Request) {
         };
         const userCategory = fieldToCategoryMap[userField.toLowerCase()] || '';
 
-        // Fetch ALL approved books in one query (efficient)
-        const { data: allBooks, error } = await supabaseAdmin
-            .from('books')
-            .select('*')
-            .eq('status', 'approved')
-            .order('createdAt', { ascending: false });
+        // Fetch ALL approved books (efficiently via memory cache and restricted columns)
+        const now = Date.now();
+        if (!cachedBooks || now - cacheTimestamp > CACHE_TTL) {
+            const { data: allBooks, error } = await supabaseAdmin
+                .from('books')
+                .select('id, title, author, coverUrl, rating, downloads, class, category, bookType, createdAt, status')
+                .eq('status', 'approved')
+                .order('createdAt', { ascending: false });
 
-        if (error) throw error;
-        const books = allBooks || [];
+            if (error) throw error;
+            cachedBooks = allBooks || [];
+            cacheTimestamp = now;
+            console.log('[Cache] Fetched and cached', cachedBooks.length, 'books from Supabase');
+        }
+
+        const books = cachedBooks || [];
 
         // ── Build recommendation sections ──
 
