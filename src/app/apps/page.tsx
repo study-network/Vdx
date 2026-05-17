@@ -116,12 +116,12 @@ export default function ManageAppsPage() {
                         <div key={app.id} className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden hover:shadow-md transition-shadow flex flex-col">
                             <div className="p-6 flex-1">
                                 <div className="flex items-start justify-between mb-4">
-                                    <div className={`w-14 h-14 rounded-2xl shadow-inner flex items-center justify-center overflow-hidden text-white ${app.status === 'LIVE' ? 'bg-gradient-to-br from-indigo-500 to-blue-600' : 'bg-gradient-to-br from-slate-400 to-slate-500'}`}>
+                                    <div className={`w-14 h-14 rounded-2xl shadow-inner flex items-center justify-center overflow-hidden text-white ${app.status === 'LIVE' ? 'bg-gradient-to-br from-indigo-500 to-blue-600' : app.status === 'UPCOMING' ? 'bg-gradient-to-br from-purple-500 to-pink-600' : 'bg-gradient-to-br from-slate-400 to-slate-500'}`}>
                                         {app.iconUrl ? (
                                             <img src={app.iconUrl} alt={app.title} className="w-full h-full object-cover" />
                                         ) : app.status === 'LIVE' ? <AppWindow className="w-7 h-7" /> : <Smartphone className="w-7 h-7" />}
                                     </div>
-                                    <span className={`px-3 py-1 rounded-full text-xs font-bold border ${app.status === 'LIVE' ? 'bg-green-100 text-green-700 border-green-200' : 'bg-amber-100 text-amber-700 border-amber-200'}`}>
+                                    <span className={`px-3 py-1 rounded-full text-xs font-bold border ${app.status === 'LIVE' ? 'bg-green-100 text-green-700 border-green-200' : app.status === 'UPCOMING' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-amber-100 text-amber-700 border-amber-200'}`}>
                                         {app.status}
                                     </span>
                                 </div>
@@ -177,6 +177,7 @@ export default function ManageAppsPage() {
                                     <label className="block text-sm font-semibold text-slate-700 mb-1">Status</label>
                                     <select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]">
                                         <option value="DRAFT">DRAFT</option>
+                                        <option value="UPCOMING">UPCOMING</option>
                                         <option value="LIVE">LIVE</option>
                                     </select>
                                 </div>
