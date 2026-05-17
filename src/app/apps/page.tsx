@@ -135,7 +135,9 @@ export default function ManageAppsPage() {
                                         <p className="font-bold text-slate-800">{app.version}</p>
                                     </div>
                                     <div>
-                                        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Active Installs</p>
+                                        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                            {app.status === 'UPCOMING' ? 'Notify Clicks' : 'Active Installs'}
+                                        </p>
                                         <p className="font-bold text-slate-800">{app.installs || '0'}</p>
                                     </div>
                                 </div>
