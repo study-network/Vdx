@@ -541,29 +541,37 @@ export async function GET(request: Request) {
                         // Complex case: NT 3-level nesting (Subject > Chapter > Topic > Lecture)
                         // Sub-folders are topic names (e.g. "Demand", "Consumer Equilibrium")
                         // Aggregate files from ALL topic sub-folders
-                        const allItems: any[] = [];
-                        for (const folder of topFolders) {
+                        // ⚡ Performance optimization: Parallelize fetching contents of folders using Promise.all
+                        // Resolves N+1 API request problem, reducing fetch time proportionally to number of folders
+                        const folderResults = await Promise.all(topFolders.map(async (folder: any) => {
                             const folderItems = await fetchFolderContents(folder.entity_id);
                             const subFolders = folderItems.filter((i: any) => i.type === 'folder');
                             const directFiles = folderItems.filter((i: any) => i.type !== 'folder');
+                            const localItems: any[] = [];
+
                             if (subFolders.length > 0) {
                                 const innerMatch = findContentFolder(subFolders, contentType);
                                 if (innerMatch) {
                                     const innerItems = await fetchFolderContents(innerMatch.entity_id);
-                                    allItems.push(...innerItems.map((i: any) => ({ ...i, _chapterName: folder.title })));
+                                    localItems.push(...innerItems.map((i: any) => ({ ...i, _chapterName: folder.title })));
                                 } else {
-                                    allItems.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
-                                    for (const sf of subFolders) {
+                                    localItems.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
+
+                                    // ⚡ Nested performance optimization: Parallelize nested sub-folder fetches
+                                    const sfResults = await Promise.all(subFolders.map(async (sf: any) => {
                                         const sfItems = await fetchFolderContents(sf.entity_id);
-                                        allItems.push(...sfItems.filter((i: any) => i.type !== 'folder')
-                                            .map((i: any) => ({ ...i, _chapterName: folder.title + ' › ' + sf.title })));
-                                    }
+                                        return sfItems.filter((i: any) => i.type !== 'folder')
+                                            .map((i: any) => ({ ...i, _chapterName: folder.title + ' › ' + sf.title }));
+                                    }));
+                                    localItems.push(...sfResults.flat());
                                 }
                             } else {
-                                allItems.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
+                                localItems.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
                             }
-                        }
-                        extractedData = allItems;
+                            return localItems;
+                        }));
+
+                        extractedData = folderResults.flat();
                     }
                 }
 
