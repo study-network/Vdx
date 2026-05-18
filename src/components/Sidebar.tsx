@@ -21,6 +21,7 @@ import {
   Database,
   FolderOpen,
   Bug,
+  Megaphone,
 } from 'lucide-react';
 
 const navSections = [
@@ -34,6 +35,7 @@ const navSections = [
   {
     label: 'Content',
     items: [
+      { name: 'Promotions', path: '/promotions', icon: Megaphone },
       { name: 'Manage Apps', path: '/apps', icon: Layers },
       { name: 'Logic Modules', path: '/modules', icon: Puzzle },
       { name: 'Manage Books', path: '/books', icon: Library },
