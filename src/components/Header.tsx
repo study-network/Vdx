@@ -30,6 +30,7 @@ export default function Header() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
                         type="text"
+                        aria-label="Search across the admin panel"
                         placeholder="Search across the admin panel..."
                         className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#000AC3]/20 focus:border-[#000AC3] transition-all"
                     />
@@ -37,7 +38,7 @@ export default function Header() {
             </div>
 
             <div className="flex items-center gap-4">
-                <button className="relative p-2 text-slate-500 hover:text-slate-800 transition-colors rounded-full hover:bg-slate-100">
+                <button aria-label="Notifications" className="relative p-2 text-slate-500 hover:text-slate-800 transition-colors rounded-full hover:bg-slate-100">
                     <Bell className="w-5 h-5" />
                     <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
                 </button>
@@ -53,6 +54,7 @@ export default function Header() {
                     <button
                         onClick={handleLogout}
                         disabled={loggingOut}
+                        aria-label={loggingOut ? "Logging out" : "Logout"}
                         className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
                         title="Logout"
                     >
