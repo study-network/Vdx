@@ -3,10 +3,11 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler } from '@/lib/api-auth';
 
 // DELETE: Remove a promotion
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
     return securedHandler(request, async () => {
         try {
-            const { id } = params;
+            const resolvedParams = await params;
+            const { id } = resolvedParams;
             const { error } = await supabaseAdmin.from('banners').delete().eq('id', id);
             
             if (error) throw error;
@@ -18,10 +19,11 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
 }
 
 // PUT: Update a promotion
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
     return securedHandler(request, async () => {
         try {
-            const { id } = params;
+            const resolvedParams = await params;
+            const { id } = resolvedParams;
             const data = await request.json();
             
             const payload: any = {};
