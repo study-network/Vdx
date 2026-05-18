@@ -17,16 +17,15 @@ export async function GET(request: Request) {
 
             if (error) throw error;
 
-            const { data: sizeData } = await supabaseAdmin
-                .from('api_cache')
-                .select('cache_key');
-
+            // ⚡ Bolt: Removed unpaginated .select('cache_key') which caused O(N) memory
+            // overhead on large caches just to get total keys. Reusing the precise count
+            // from the first query which uses { count: 'exact' }.
             return NextResponse.json({
                 success: true,
                 data: {
                     entries: data || [],
                     totalEntries: count || 0,
-                    totalKeys: (sizeData || []).length,
+                    totalKeys: count || 0,
                 },
             });
         } catch (error: any) {
