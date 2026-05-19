@@ -38,8 +38,11 @@ export async function GET(request: Request) {
         const fieldToCategoryMap: Record<string, string> = {
             'jee': 'JEE',
             'neet': 'NEET',
+            'cuet': 'CUET',
+            'upsc': 'UPSC',
             'foundation': 'Foundation',
             'school': 'Boards',
+            'boards': 'Boards',
             'other': 'Other',
         };
         const userCategory = fieldToCategoryMap[userField.toLowerCase()] || '';
@@ -63,6 +66,14 @@ export async function GET(request: Request) {
 
         // ── Build recommendation sections ──
 
+        // Helper: prioritize user's category, then fill with others (no duplicates)
+        function prioritized(list: any[], limit: number): any[] {
+            if (!userCategory) return list.slice(0, limit);
+            const matching = list.filter((b: any) => b.category === userCategory);
+            const others = list.filter((b: any) => b.category !== userCategory);
+            return [...matching, ...others].slice(0, limit);
+        }
+
         // 1. "For You" — strictly matches user's class AND category
         const forYou = books.filter((b: any) => {
             const matchClass = userClass && b['class'] === userClass;
@@ -70,23 +81,21 @@ export async function GET(request: Request) {
             return matchClass && matchCategory;
         }).slice(0, 10);
 
-        // 2. "Popular" — sorted by downloads
-        const popular = [...books]
-            .sort((a: any, b: any) => (parseInt(b.downloads || '0') - parseInt(a.downloads || '0')))
-            .slice(0, 10);
+        // 2. "Popular" — sorted by downloads, user's category first
+        const popularSorted = [...books]
+            .sort((a: any, b: any) => (parseInt(b.downloads || '0') - parseInt(a.downloads || '0')));
+        const popular = prioritized(popularSorted, 15);
 
-        // 3. "New Arrivals" — latest 10
-        const newArrivals = books.slice(0, 10);
+        // 3. "New Arrivals" — latest books, user's category first
+        const newArrivals = prioritized(books, 15);
 
-        // 4. "New Edition" — bookType = 'New Edition'
-        const newEdition = books
-            .filter((b: any) => b.bookType === 'New Edition')
-            .slice(0, 20);
+        // 4. "New Edition" — bookType = 'New Edition', user's category first
+        const allNewEdition = books.filter((b: any) => b.bookType === 'New Edition');
+        const newEdition = prioritized(allNewEdition, 20);
 
-        // 5. "Old Edition Gems" — bookType = 'Old Edition'
-        const oldEdition = books
-            .filter((b: any) => b.bookType === 'Old Edition')
-            .slice(0, 20);
+        // 5. "Old Edition Gems" — bookType = 'Old Edition', user's category first
+        const allOldEdition = books.filter((b: any) => b.bookType === 'Old Edition');
+        const oldEdition = prioritized(allOldEdition, 20);
 
         // 6. "More for your class" — same class, different categories
         const moreForClass = userClass

@@ -17,7 +17,12 @@ function matchesPWBatch(batch: Record<string, any>, q: string): boolean {
     const name = (batch.batchName ?? '').toLowerCase();
     const by = (batch.byName ?? '').toLowerCase();
     const lang = (batch.language ?? '').toLowerCase();
-    return name.includes(q) || by.includes(q) || lang.includes(q);
+    const classInfo = (batch.class ?? batch.classInfo ?? batch.className ?? '').toLowerCase();
+    
+    const combined = `${name} ${by} ${lang} ${classInfo}`;
+    const terms = q.split(/\s+/).filter(t => t.trim().length > 0);
+    
+    return terms.every(t => combined.includes(t));
 }
 
 // GET: Fetch batches - either from our DB or proxied from an external API
@@ -209,11 +214,13 @@ export async function GET(request: Request) {
                     }
 
                     if (reqSearch && reqSearch.trim() !== '' && routeConfig?.key !== 'searchBatches') {
-                        const term = reqSearch.toLowerCase();
+                        const terms = reqSearch.toLowerCase().split(/\s+/).filter(t => t.trim().length > 0);
                         allBatches = allBatches.filter((b: any) => {
                             const title = (b.batchName || b.batch_name || b.name || b.title || b.courseName || '').toLowerCase();
                             const instructor = (b.byName || b.instructorName || b.instructor || b.teacher || b.teacherName || b.facultyName || '').toLowerCase();
-                            return title.includes(term) || instructor.includes(term);
+                            const classInfo = (b.class || b.classInfo || b.className || '').toLowerCase();
+                            const combined = `${title} ${instructor} ${classInfo}`;
+                            return terms.every(t => combined.includes(t));
                         });
                     }
 
