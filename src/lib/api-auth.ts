@@ -2,11 +2,26 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { checkRateLimit, getRateLimitIdentifier, API_RATE_LIMIT } from './rate-limiter';
+import * as crypto from 'crypto';
 
 const API_KEY = process.env.API_SECRET_KEY || '';
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase());
+
+/**
+ * Constant-time string comparison to prevent timing attacks.
+ */
+export function secureCompare(a: string, b: string): boolean {
+  const aBuf = Buffer.from(a || '');
+  const bBuf = Buffer.from(b || '');
+  if (aBuf.length !== bBuf.length) {
+    // Perform a dummy comparison to reduce timing variance
+    crypto.timingSafeEqual(aBuf, aBuf);
+    return false;
+  }
+  return crypto.timingSafeEqual(aBuf, bBuf);
+}
 
 /**
  * Validate API key from request headers.
@@ -15,8 +30,8 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim
 export function isApiKeyValid(request: Request): boolean {
   if (process.env.NODE_ENV === 'development' && !API_KEY) return true;
   if (!API_KEY) return false; // Fail safe: if no key is configured, no key is valid
-  const key = request.headers.get('x-api-key');
-  return !!key && key === API_KEY;
+  const key = request.headers.get('x-api-key') || '';
+  return secureCompare(key, API_KEY);
 }
 
 /**
