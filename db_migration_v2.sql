@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS public.study_groups (
 ALTER TABLE public.study_groups ADD COLUMN IF NOT EXISTS exam_category VARCHAR(50) DEFAULT 'General' NOT NULL;
 ALTER TABLE public.study_groups ADD COLUMN IF NOT EXISTS weekly_xp_goal INT DEFAULT 5000;
 ALTER TABLE public.study_groups ADD COLUMN IF NOT EXISTS is_private BOOLEAN DEFAULT false NOT NULL;
+ALTER TABLE public.study_groups ADD COLUMN IF NOT EXISTS invite_code VARCHAR(10) UNIQUE;
 
 
 -- 4. Group Membership Join Table
