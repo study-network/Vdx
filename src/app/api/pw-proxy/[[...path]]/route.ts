@@ -31,7 +31,8 @@ async function handleProxy(request: Request, pathStr: string) {
     const headersToSend = new Headers();
     request.headers.forEach((value, key) => {
         const lowerKey = key.toLowerCase();
-        // Skip headers that could interfere with upstream routing or host validation
+        // Skip headers that could interfere with upstream routing or host validation,
+        // and strip Vercel proxy headers which can exceed uWebSockets header size limits.
         if (
             lowerKey === 'host' ||
             lowerKey === 'origin' ||
@@ -39,13 +40,25 @@ async function handleProxy(request: Request, pathStr: string) {
             lowerKey === 'content-length' ||
             lowerKey === 'connection' ||
             lowerKey === 'x-api-key' ||
-            lowerKey === 'cookie'
+            lowerKey === 'cookie' ||
+            lowerKey.startsWith('x-vercel-') ||
+            lowerKey.startsWith('x-forwarded-')
         ) {
             return;
         }
 
-        // Strip browser-specific fingerprint headers that we will explicitly override for pwthor.live
-        if (!isPenpencil) {
+        // For Penpencil, strip browser context headers (sec-*) to prevent 431 Request Header Fields Too Large.
+        if (isPenpencil) {
+            if (
+                lowerKey.startsWith('sec-') ||
+                lowerKey === 'priority' ||
+                lowerKey === 'cache-control' ||
+                lowerKey === 'pragma'
+            ) {
+                return;
+            }
+        } else {
+            // Strip browser-specific fingerprint headers that we will explicitly override for pwthor.live
             if (
                 lowerKey === 'user-agent' ||
                 lowerKey.startsWith('sec-ch-ua') ||
