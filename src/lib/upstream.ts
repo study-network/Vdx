@@ -71,3 +71,45 @@ export function invalidateUpstreamCache(): void {
     _cacheTimestamp = 0;
     _isCacheSet = false;
 }
+
+// ═══════════════════════════════════════════════════════
+// PW CONFIG HELPERS (Cloudflare clearance, auth token)
+// ═══════════════════════════════════════════════════════
+
+const _configCache: Record<string, { value: string | null; timestamp: number }> = {};
+const CFG_CACHE_TTL_MS = 60 * 1000; // 1 minute TTL for cookies to update relatively quickly
+
+async function getConfigValue(key: string): Promise<string | null> {
+    const now = Date.now();
+    const cached = _configCache[key];
+    if (cached && (now - cached.timestamp) < CFG_CACHE_TTL_MS) {
+        return cached.value;
+    }
+
+    try {
+        const { data, error } = await supabaseAdmin
+            .from('app_config')
+            .select('value')
+            .eq('key', key)
+            .abortSignal(AbortSignal.timeout(2000))
+            .maybeSingle();
+
+        const value = (!error && data?.value && data.value.trim() !== '') ? data.value.trim() : null;
+        _configCache[key] = { value, timestamp: now };
+        return value;
+    } catch {
+        return cached ? cached.value : null; // Fallback to stale cached value on error
+    }
+}
+
+export async function getPwCfClearance(): Promise<string | null> {
+    return getConfigValue('pwCfClearance');
+}
+
+export async function getPwAuthToken(): Promise<string | null> {
+    return getConfigValue('pwAuthToken');
+}
+
+export function invalidateConfigCache(key: string): void {
+    delete _configCache[key];
+}

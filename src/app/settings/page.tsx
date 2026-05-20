@@ -32,6 +32,13 @@ export default function SettingsPage() {
     const [urlError, setUrlError] = useState('');
     const [urlNotConfigured, setUrlNotConfigured] = useState(false);
 
+    // PW Bypass Cookies
+    const [pwCfClearance, setPwCfClearance] = useState('');
+    const [pwAuthToken, setPwAuthToken] = useState('');
+    const [pwCookiesSaving, setPwCookiesSaving] = useState(false);
+    const [pwCookiesSaved, setPwCookiesSaved] = useState(false);
+    const [pwCookiesError, setPwCookiesError] = useState('');
+
     useEffect(() => {
         // Load real user session from Supabase
         const supabase = createClient(supabaseUrl, supabaseAnonKey);
@@ -56,12 +63,38 @@ export default function SettingsPage() {
                     } else {
                         setUrlNotConfigured(true); // Not set in DB
                     }
+                    if (data.data.pwCfClearance) setPwCfClearance(data.data.pwCfClearance);
+                    if (data.data.pwAuthToken) setPwAuthToken(data.data.pwAuthToken);
                     if (data.data.lastPasswordChange) setLastPwChange(data.data.lastPasswordChange);
                 }
             })
             .catch(console.error)
             .finally(() => setConfigLoading(false));
     }, []);
+
+    const handleSavePwCookies = async () => {
+        setPwCookiesSaving(true);
+        setPwCookiesError('');
+        setPwCookiesSaved(false);
+        try {
+            const res = await fetch('/api/app-config', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    pwCfClearance: pwCfClearance.trim(),
+                    pwAuthToken: pwAuthToken.trim()
+                })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            setPwCookiesSaved(true);
+            setTimeout(() => setPwCookiesSaved(false), 2500);
+        } catch (e: any) {
+            setPwCookiesError(e.message);
+        } finally {
+            setPwCookiesSaving(false);
+        }
+    };
 
     const handleChangePassword = async () => {
         if (!newPass) { setPwMessage({ text: 'Password cannot be empty', ok: false }); return; }
@@ -298,6 +331,47 @@ export default function SettingsPage() {
                                 </button>
                             </div>
                         </div>
+                    </div>
+                </div>
+
+                {/* Physics Wallah Bypass Config */}
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                    <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
+                        <Key className="w-6 h-6 text-[#000AC3]" />
+                        <h2 className="text-xl font-bold text-slate-800">PW Bypass Config</h2>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div>
+                            <label className="block text-sm font-semibold text-slate-600 mb-1.5">cf_clearance Cookie</label>
+                            <p className="text-xs text-slate-400 mb-2">Used to bypass Cloudflare protection. Copy this from browser devtools on pwthor.live.</p>
+                            <textarea
+                                value={pwCfClearance}
+                                onChange={e => { setPwCfClearance(e.target.value); setPwCookiesError(''); setPwCookiesSaved(false); }}
+                                placeholder="e.g. k7KaI_7gysqkNOZ..."
+                                rows={3}
+                                className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-[#000AC3]/20 focus:border-[#000AC3] resize-none"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-semibold text-slate-600 mb-1.5">auth_token Cookie</label>
+                            <p className="text-xs text-slate-400 mb-2">The logged-in user auth JWT token required for study content APIs.</p>
+                            <textarea
+                                value={pwAuthToken}
+                                onChange={e => { setPwAuthToken(e.target.value); setPwCookiesError(''); setPwCookiesSaved(false); }}
+                                placeholder="e.g. eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                                rows={3}
+                                className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-[#000AC3]/20 focus:border-[#000AC3] resize-none"
+                            />
+                        </div>
+
+                        {pwCookiesError && <p className="text-xs font-semibold text-red-500 mt-1">{pwCookiesError}</p>}
+
+                        <button onClick={handleSavePwCookies} disabled={pwCookiesSaving}
+                            className="w-full px-4 py-2.5 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800 disabled:opacity-50 flex items-center justify-center gap-2">
+                            {pwCookiesSaving ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</> : pwCookiesSaved ? <><Check className="w-4 h-4" /> Saved!</> : 'Save PW Cookies'}
+                        </button>
                     </div>
                 </div>
             </div>

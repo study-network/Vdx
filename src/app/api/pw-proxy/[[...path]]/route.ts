@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { getPwCfClearance, getPwAuthToken } from '@/lib/upstream';
 
 /**
  * Next.js Catch-All Proxy Router for Physics Wallah / Penpencil
@@ -25,7 +25,7 @@ async function handleProxy(request: Request, pathStr: string) {
         targetUrl.searchParams.set(key, val);
     });
 
-    // Copy client headers, stripping browser fingerprinting headers to avoid Cloudflare 403 blocks
+    // Copy client headers
     const headersToSend = new Headers();
     request.headers.forEach((value, key) => {
         const lowerKey = key.toLowerCase();
@@ -36,19 +36,23 @@ async function handleProxy(request: Request, pathStr: string) {
             lowerKey === 'referer' ||
             lowerKey === 'content-length' ||
             lowerKey === 'connection' ||
-            lowerKey === 'x-api-key'
+            lowerKey === 'x-api-key' ||
+            lowerKey === 'cookie'
         ) {
             return;
         }
 
-        // Strip browser-specific fingerprint headers that trigger Cloudflare UA-JA3 mismatch blocks on pwthor.live
+        // Strip browser-specific fingerprint headers that we will explicitly override for pwthor.live
         if (!isPenpencil) {
             if (
                 lowerKey === 'user-agent' ||
                 lowerKey.startsWith('sec-ch-ua') ||
                 lowerKey.startsWith('sec-fetch-') ||
                 lowerKey === 'accept-language' ||
-                lowerKey === 'priority'
+                lowerKey === 'priority' ||
+                lowerKey === 'cache-control' ||
+                lowerKey === 'pragma' ||
+                lowerKey === 'accept'
             ) {
                 return;
             }
@@ -66,11 +70,59 @@ async function handleProxy(request: Request, pathStr: string) {
         if (!headersToSend.has('User-Agent')) {
             headersToSend.set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
         }
+
+        // Pass standard cookie for Penpencil
+        const incomingCookie = request.headers.get('cookie');
+        if (incomingCookie) {
+            headersToSend.set('Cookie', incomingCookie);
+        }
     } else {
+        // Set exact headers from user's curl to match cf_clearance browser signature
         headersToSend.set('Host', 'pwthor.live');
         headersToSend.set('Origin', 'https://pwthor.live');
-        headersToSend.set('Referer', 'https://pwthor.live/');
-        // DO NOT set any User-Agent for pwthor.live! This prevents Cloudflare from doing UA-JA3 fingerprint mismatch checks.
+        headersToSend.set('Referer', 'https://pwthor.live/study/batches');
+        headersToSend.set('accept', '*/*');
+        headersToSend.set('accept-language', 'en-GB,en-US;q=0.9,en;q=0.8');
+        headersToSend.set('cache-control', 'no-cache');
+        headersToSend.set('pragma', 'no-cache');
+        headersToSend.set('priority', 'u=1, i');
+        headersToSend.set('sec-ch-ua', '"Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"');
+        headersToSend.set('sec-ch-ua-arch', '"x86"');
+        headersToSend.set('sec-ch-ua-bitness', '"64"');
+        headersToSend.set('sec-ch-ua-full-version', '"148.0.7778.169"');
+        headersToSend.set('sec-ch-ua-mobile', '?0');
+        headersToSend.set('sec-ch-ua-platform', '"Windows"');
+        headersToSend.set('sec-ch-ua-platform-version', '"19.0.0"');
+        headersToSend.set('sec-fetch-dest', 'empty');
+        headersToSend.set('sec-fetch-mode', 'cors');
+        headersToSend.set('sec-fetch-site', 'same-origin');
+        headersToSend.set('user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36');
+
+        // Parse client cookies and merge with DB configured cf_clearance and auth_token
+        const incomingCookie = request.headers.get('cookie') || '';
+        const cookieMap: Record<string, string> = {};
+        
+        incomingCookie.split(';').forEach(c => {
+            const parts = c.trim().split('=');
+            if (parts[0]) {
+                cookieMap[parts[0].trim()] = parts.slice(1).join('=').trim();
+            }
+        });
+
+        // Retrieve bypass cookies from DB configuration
+        const cfClearance = await getPwCfClearance();
+        const pwAuthToken = await getPwAuthToken();
+
+        if (cfClearance) cookieMap['cf_clearance'] = cfClearance;
+        if (pwAuthToken) cookieMap['auth_token'] = pwAuthToken;
+
+        const mergedCookieString = Object.entries(cookieMap)
+            .map(([name, value]) => `${name}=${value}`)
+            .join('; ');
+
+        if (mergedCookieString) {
+            headersToSend.set('Cookie', mergedCookieString);
+        }
     }
 
     let requestBody: any = null;
