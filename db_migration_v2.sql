@@ -62,6 +62,9 @@ CREATE TABLE IF NOT EXISTS public.study_group_messages (
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- Enable Supabase Realtime replication on public tables
+-- Enable Supabase Realtime replication on public tables (Idempotent approach)
+ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.direct_messages;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.direct_messages;
+
+ALTER PUBLICATION supabase_realtime DROP TABLE IF EXISTS public.study_group_messages;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.study_group_messages;
