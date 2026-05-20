@@ -185,15 +185,16 @@ export async function POST(request: Request) {
                 return NextResponse.json({ success: false, error: 'Group not found' }, { status: 404 });
             }
 
-            // 2. Enforce standard study room group limit of 20 members
+            // 2. Enforce dynamic study room group limit
             const { count, error: countErr } = await supabaseAdmin
                 .from('study_group_members')
                 .select('*', { count: 'exact', head: true })
                 .eq('group_id', targetGroup.id);
 
             if (countErr) throw countErr;
-            if (count && count >= 20) {
-                return NextResponse.json({ success: false, error: 'Group is full (max 20 members)' }, { status: 400 });
+            const maxMembers = targetGroup.max_members ?? 20;
+            if (count && count >= maxMembers) {
+                return NextResponse.json({ success: false, error: `Group is full (max ${maxMembers} members)` }, { status: 400 });
             }
 
             // 3. Register user as a member (handles UNIQUE constraints gracefully)

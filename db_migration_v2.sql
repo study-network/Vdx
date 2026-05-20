@@ -81,3 +81,10 @@ BEGIN
     END;
 END;
 $$;
+
+-- Disable Row Level Security (RLS) on all Phase 3 tables so the client can query them directly
+ALTER TABLE public.friendships DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.direct_messages DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_groups DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_group_members DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_group_messages DISABLE ROW LEVEL SECURITY;
