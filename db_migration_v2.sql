@@ -37,6 +37,12 @@ CREATE TABLE IF NOT EXISTS public.study_groups (
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Ensure new columns are added if study_groups table already exists under an older schema
+ALTER TABLE public.study_groups ADD COLUMN IF NOT EXISTS exam_category VARCHAR(50) DEFAULT 'General' NOT NULL;
+ALTER TABLE public.study_groups ADD COLUMN IF NOT EXISTS weekly_xp_goal INT DEFAULT 5000;
+ALTER TABLE public.study_groups ADD COLUMN IF NOT EXISTS is_private BOOLEAN DEFAULT false NOT NULL;
+
+
 -- 4. Group Membership Join Table
 CREATE TABLE IF NOT EXISTS public.study_group_members (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
