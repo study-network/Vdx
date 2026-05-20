@@ -147,8 +147,14 @@ async function handleProxy(request: Request, pathStr: string) {
         // Copy upstream response headers
         response.headers.forEach((value, key) => {
             const lowerKey = key.toLowerCase();
-            // Filter out CORS-related headers from upstream to avoid duplicates
-            if (lowerKey.startsWith('access-control-')) {
+            // Filter out CORS-related headers from upstream to avoid duplicates,
+            // as well as compression and length headers since fetch/next decompress the payload automatically.
+            if (
+                lowerKey.startsWith('access-control-') ||
+                lowerKey === 'content-encoding' ||
+                lowerKey === 'content-length' ||
+                lowerKey === 'transfer-encoding'
+            ) {
                 return;
             }
             responseHeaders.set(key, value);
