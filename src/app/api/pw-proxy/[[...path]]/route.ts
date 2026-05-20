@@ -25,7 +25,7 @@ async function handleProxy(request: Request, pathStr: string) {
         targetUrl.searchParams.set(key, val);
     });
 
-    // Copy client headers
+    // Copy client headers, stripping browser fingerprinting headers to avoid Cloudflare 403 blocks
     const headersToSend = new Headers();
     request.headers.forEach((value, key) => {
         const lowerKey = key.toLowerCase();
@@ -40,6 +40,20 @@ async function handleProxy(request: Request, pathStr: string) {
         ) {
             return;
         }
+
+        // Strip browser-specific fingerprint headers that trigger Cloudflare UA-JA3 mismatch blocks on pwthor.live
+        if (!isPenpencil) {
+            if (
+                lowerKey === 'user-agent' ||
+                lowerKey.startsWith('sec-ch-ua') ||
+                lowerKey.startsWith('sec-fetch-') ||
+                lowerKey === 'accept-language' ||
+                lowerKey === 'priority'
+            ) {
+                return;
+            }
+        }
+
         headersToSend.set(key, value);
     });
 
@@ -48,10 +62,15 @@ async function handleProxy(request: Request, pathStr: string) {
         headersToSend.set('Host', 'api.penpencil.co');
         headersToSend.set('Origin', 'https://www.pw.live');
         headersToSend.set('Referer', 'https://www.pw.live/');
+        // Ensure a standard User-Agent is set for Penpencil if not already present
+        if (!headersToSend.has('User-Agent')) {
+            headersToSend.set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+        }
     } else {
         headersToSend.set('Host', 'pwthor.live');
         headersToSend.set('Origin', 'https://pwthor.live');
         headersToSend.set('Referer', 'https://pwthor.live/');
+        // DO NOT set any User-Agent for pwthor.live! This prevents Cloudflare from doing UA-JA3 fingerprint mismatch checks.
     }
 
     let requestBody: any = null;
