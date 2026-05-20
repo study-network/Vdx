@@ -72,12 +72,6 @@ async function handleProxy(request: Request, pathStr: string) {
         if (!headersToSend.has('User-Agent')) {
             headersToSend.set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
         }
-
-        // Pass standard cookie for Penpencil
-        const incomingCookie = request.headers.get('cookie');
-        if (incomingCookie) {
-            headersToSend.set('Cookie', incomingCookie);
-        }
     } else {
         // Set exact headers from user's curl to match cf_clearance browser signature
         headersToSend.set('Host', 'pwthor.live');
