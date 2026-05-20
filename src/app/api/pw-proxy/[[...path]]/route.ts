@@ -8,12 +8,14 @@ import { getPwCfClearance, getPwAuthToken } from '@/lib/upstream';
 async function handleProxy(request: Request, pathStr: string) {
     const { searchParams } = new URL(request.url);
 
-    // Determine target host based on path
+    const cleanPath = pathStr.replace(/^\//, '');
     const isPenpencil =
-        pathStr.startsWith('v1/') ||
-        pathStr.startsWith('v3/') ||
-        pathStr.startsWith('oauth/') ||
-        pathStr.includes('penpencil');
+        cleanPath.startsWith('v1/') ||
+        cleanPath.startsWith('v3/') ||
+        cleanPath.startsWith('oauth/') ||
+        cleanPath.startsWith('batch-service/') ||
+        cleanPath.includes('batch-service') ||
+        cleanPath.includes('penpencil');
 
     const base = isPenpencil ? 'https://api.penpencil.co' : 'https://pwthor.live';
 
