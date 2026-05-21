@@ -88,6 +88,15 @@ async function handleProxy(request: Request, pathStr: string) {
         if (!headersToSend.has('User-Agent')) {
             headersToSend.set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
         }
+
+        // Resilient Fallback: if incoming request doesn't have an Authorization header,
+        // use the active admin pwAuthToken from the database!
+        if (!headersToSend.has('authorization') && !headersToSend.has('Authorization')) {
+            const pwAuthToken = await getPwAuthToken();
+            if (pwAuthToken) {
+                headersToSend.set('Authorization', `Bearer ${pwAuthToken}`);
+            }
+        }
     } else {
         // Set exact headers from user's curl to match cf_clearance browser signature
         headersToSend.set('Host', 'pwthor.live');
