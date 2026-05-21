@@ -172,10 +172,14 @@ async function handleProxy(request: Request, pathStr: string) {
             responseHeaders.set(key, value);
         });
 
-        // Set permissive CORS headers for client access
-        responseHeaders.set('Access-Control-Allow-Origin', '*');
+        // Set dynamic and highly permissive CORS headers for client access to support custom headers & preflight
+        const origin = request.headers.get('Origin') || '*';
+        const reqHeaders = request.headers.get('Access-Control-Request-Headers') || '*';
+
+        responseHeaders.set('Access-Control-Allow-Origin', origin);
         responseHeaders.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
-        responseHeaders.set('Access-Control-Allow-Headers', '*');
+        responseHeaders.set('Access-Control-Allow-Headers', reqHeaders);
+        responseHeaders.set('Access-Control-Allow-Credentials', 'true');
 
         const data = await response.arrayBuffer();
 
@@ -188,6 +192,7 @@ async function handleProxy(request: Request, pathStr: string) {
     } catch (err: any) {
         console.error(`[pw-proxy] Fetch error for ${targetUrl.toString()}:`, err.message);
 
+        const origin = request.headers.get('Origin') || '*';
         return new Response(JSON.stringify({
             success: false,
             error: `Proxy failed to connect to upstream: ${err.message}`
@@ -195,7 +200,9 @@ async function handleProxy(request: Request, pathStr: string) {
             status: 502,
             headers: {
                 'Content-Type': 'application/json',
-                'Access-Control-Allow-Origin': '*',
+                'Access-Control-Allow-Origin': origin,
+                'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, PUT, PATCH, DELETE',
+                'Access-Control-Allow-Headers': '*',
             }
         });
     }
@@ -211,13 +218,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ pat
     return handleProxy(request, path ? path.join('/') : '');
 }
 
-export async function OPTIONS() {
+export async function OPTIONS(request: Request, { params }: { params: Promise<{ path?: string[] }> }) {
+    const origin = request.headers.get('Origin') || '*';
+    const reqHeaders = request.headers.get('Access-Control-Request-Headers') || '*';
+
     return new Response(null, {
-        status: 200,
+        status: 204,
         headers: {
-            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Origin': origin,
             'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, PUT, PATCH, DELETE',
-            'Access-Control-Allow-Headers': '*',
+            'Access-Control-Allow-Headers': reqHeaders,
+            'Access-Control-Allow-Credentials': 'true',
+            'Access-Control-Max-Age': '86400',
         }
     });
 }
