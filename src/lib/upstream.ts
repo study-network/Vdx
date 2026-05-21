@@ -110,6 +110,93 @@ export async function getPwAuthToken(): Promise<string | null> {
     return getConfigValue('pwAuthToken');
 }
 
+export async function getPwRefreshToken(): Promise<string | null> {
+    return getConfigValue('pwRefreshToken');
+}
+
 export function invalidateConfigCache(key: string): void {
     delete _configCache[key];
 }
+
+/**
+ * Automatively refresh the global/admin Penpencil token using the stored refresh token.
+ * Updates both pwAuthToken and pwRefreshToken in Supabase app_config on success.
+ */
+export async function refreshGlobalPwToken(): Promise<string | null> {
+    try {
+        const refreshToken = await getConfigValue('pwRefreshToken');
+        if (!refreshToken) {
+            console.error('[Upstream] No pwRefreshToken available in database to perform refresh.');
+            return null;
+        }
+
+        console.log('[Upstream] Attempting global PW token refresh...');
+        const response = await fetch('https://api.penpencil.co/v3/oauth/token', {
+            method: 'POST',
+            headers: {
+                'accept': '*/*',
+                'content-type': 'application/json',
+                'origin': 'https://www.pw.live',
+                'referer': 'https://www.pw.live/',
+                'client-id': '5eb393ee95fab7468a79d189',
+                'client-type': 'WEB',
+                'randomid': '2deaf6c5-6d59-41a7-ab12-36ba28c96fd7',
+                'x-sdk-version': '0.0.12',
+                'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            },
+            body: JSON.stringify({
+                client_id: 'system-admin',
+                client_secret: 'KjPXuAVfC5xbmgreETNMaL7z',
+                grant_type: 'refresh_token',
+                refresh_token: refreshToken,
+                organizationId: '5eb393ee95fab7468a79d189'
+            })
+        });
+
+        if (!response.ok) {
+            const errBody = await response.text();
+            console.error('[Upstream] PW token refresh request failed:', response.status, errBody);
+            return null;
+        }
+
+        const data = await response.json();
+        if (data && data.success && data.data) {
+            const newAccessToken = data.data.access_token || data.data.accessToken || data.data.token;
+            const newRefreshToken = data.data.refresh_token || data.data.refreshToken;
+
+            if (newAccessToken) {
+                console.log('[Upstream] Global PW token refreshed successfully!');
+                
+                // Save new values to database
+                const updates = [
+                    supabaseAdmin.from('app_config').upsert(
+                        { key: 'pwAuthToken', value: newAccessToken, updatedAt: new Date().toISOString() },
+                        { onConflict: 'key' }
+                    )
+                ];
+
+                if (newRefreshToken) {
+                    updates.push(
+                        supabaseAdmin.from('app_config').upsert(
+                            { key: 'pwRefreshToken', value: newRefreshToken, updatedAt: new Date().toISOString() },
+                            { onConflict: 'key' }
+                        )
+                    );
+                }
+
+                await Promise.all(updates);
+
+                // Invalidate local memory cache immediately
+                invalidateConfigCache('pwAuthToken');
+                if (newRefreshToken) invalidateConfigCache('pwRefreshToken');
+
+                return newAccessToken;
+            }
+        }
+        return null;
+    } catch (e) {
+        console.error('[Upstream] Error during global PW token refresh:', e);
+        return null;
+    }
+}
+

@@ -1,4 +1,4 @@
-import { getPwCfClearance, getPwAuthToken } from '@/lib/upstream';
+import { getPwCfClearance, getPwAuthToken, refreshGlobalPwToken } from '@/lib/upstream';
 
 /**
  * Next.js Catch-All Proxy Router for Physics Wallah / Penpencil
@@ -89,13 +89,13 @@ async function handleProxy(request: Request, pathStr: string) {
             headersToSend.set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
         }
 
-        // Resilient Fallback: if incoming request doesn't have an Authorization header,
-        // use the active admin pwAuthToken from the database!
-        if (!headersToSend.has('authorization') && !headersToSend.has('Authorization')) {
-            const pwAuthToken = await getPwAuthToken();
-            if (pwAuthToken) {
-                headersToSend.set('Authorization', `Bearer ${pwAuthToken}`);
-            }
+        // Always prefer the database-managed active Penpencil token for upstream Penpencil APIs
+        const pwAuthToken = await getPwAuthToken();
+        if (pwAuthToken) {
+            headersToSend.set('Authorization', `Bearer ${pwAuthToken}`);
+        } else if (headersToSend.has('authorization')) {
+            const incomingAuth = headersToSend.get('authorization');
+            if (incomingAuth) headersToSend.set('Authorization', incomingAuth);
         }
     } else {
         // Set exact headers from user's curl to match cf_clearance browser signature
@@ -156,12 +156,51 @@ async function handleProxy(request: Request, pathStr: string) {
     }
 
     try {
-        const response = await fetch(targetUrl.toString(), {
+        let response = await fetch(targetUrl.toString(), {
             method: request.method,
             headers: headersToSend,
             body: requestBody,
             signal: AbortSignal.timeout(30000),
         });
+
+        // Dynamic auto-refresh for Penpencil API calls when expired
+        if (isPenpencil) {
+            let shouldRefresh = response.status === 401 || response.status === 403;
+
+            // Penpencil often sends 200 OK but with error JSON in body!
+            let responseData: ArrayBuffer | null = null;
+            if (!shouldRefresh) {
+                responseData = await response.clone().arrayBuffer();
+                try {
+                    const text = new TextDecoder().decode(responseData);
+                    const json = JSON.parse(text);
+                    if (
+                        json.success === false &&
+                        json.error &&
+                        (json.error.status === 403 ||
+                            json.error.status === 401 ||
+                            json.error.message?.toLowerCase().includes('unauthorized'))
+                    ) {
+                        shouldRefresh = true;
+                    }
+                } catch (_) {}
+            }
+
+            if (shouldRefresh) {
+                console.log('[pw-proxy] Detected Penpencil authorization error. Attempting automatic token refresh...');
+                const newToken = await refreshGlobalPwToken();
+                if (newToken) {
+                    // Update Authorization header and retry
+                    headersToSend.set('Authorization', `Bearer ${newToken}`);
+                    response = await fetch(targetUrl.toString(), {
+                        method: request.method,
+                        headers: headersToSend,
+                        body: requestBody,
+                        signal: AbortSignal.timeout(30000),
+                    });
+                }
+            }
+        }
 
         const responseHeaders = new Headers();
 
