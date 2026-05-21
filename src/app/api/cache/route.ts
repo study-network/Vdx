@@ -17,20 +17,18 @@ export async function GET(request: Request) {
 
             if (error) throw error;
 
-            const { data: sizeData } = await supabaseAdmin
-                .from('api_cache')
-                .select('cache_key');
-
+            // ⚡ BOLT OPTIMIZATION: Removed O(N) unpaginated query for sizeData.
+            // Reusing the exact count from the paginated query above prevents severe memory overhead and DB scans.
             return NextResponse.json({
                 success: true,
                 data: {
                     entries: data || [],
                     totalEntries: count || 0,
-                    totalKeys: (sizeData || []).length,
+                    totalKeys: count || 0,
                 },
             });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        } catch (error: unknown) {
+            return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
         }
     }, { adminOnly: true });
 }
@@ -62,8 +60,8 @@ export async function DELETE(request: Request) {
             }
 
             return NextResponse.json({ success: false, error: 'Provide id or clearAll=true' }, { status: 400 });
-        } catch (error: any) {
-            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        } catch (error: unknown) {
+            return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
         }
     }, { adminOnly: true });
 }
