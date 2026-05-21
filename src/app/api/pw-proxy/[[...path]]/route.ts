@@ -11,17 +11,20 @@ async function handleProxy(request: Request, pathStr: string) {
     const cleanPath = pathStr.replace(/^\//, '');
     const isPenpencil =
         cleanPath.startsWith('v1/') ||
+        cleanPath.startsWith('v2/') ||
         cleanPath.startsWith('v3/') ||
         cleanPath.startsWith('oauth/') ||
         cleanPath.startsWith('batch-service/') ||
         cleanPath.includes('batch-service') ||
-        cleanPath.includes('penpencil');
+        cleanPath.includes('penpencil') ||
+        cleanPath.startsWith('api/GetPdf') ||
+        cleanPath.includes('GetPdf');
 
     const base = isPenpencil ? 'https://api.penpencil.co' : 'https://pwthor.live';
 
     // Construct target URL
     const targetUrl = new URL(pathStr, base);
-    
+
     // Copy all query parameters
     searchParams.forEach((val, key) => {
         targetUrl.searchParams.set(key, val);
@@ -110,7 +113,7 @@ async function handleProxy(request: Request, pathStr: string) {
         // Parse client cookies and merge with DB configured cf_clearance and auth_token
         const incomingCookie = request.headers.get('cookie') || '';
         const cookieMap: Record<string, string> = {};
-        
+
         incomingCookie.split(';').forEach(c => {
             const parts = c.trim().split('=');
             if (parts[0]) {
@@ -152,7 +155,7 @@ async function handleProxy(request: Request, pathStr: string) {
         });
 
         const responseHeaders = new Headers();
-        
+
         // Copy upstream response headers
         response.headers.forEach((value, key) => {
             const lowerKey = key.toLowerCase();
@@ -175,7 +178,7 @@ async function handleProxy(request: Request, pathStr: string) {
         responseHeaders.set('Access-Control-Allow-Headers', '*');
 
         const data = await response.arrayBuffer();
-        
+
         return new Response(data, {
             status: response.status,
             statusText: response.statusText,
@@ -184,7 +187,7 @@ async function handleProxy(request: Request, pathStr: string) {
 
     } catch (err: any) {
         console.error(`[pw-proxy] Fetch error for ${targetUrl.toString()}:`, err.message);
-        
+
         return new Response(JSON.stringify({
             success: false,
             error: `Proxy failed to connect to upstream: ${err.message}`
