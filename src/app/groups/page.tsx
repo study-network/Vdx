@@ -4,8 +4,11 @@ import { useState, useEffect } from 'react';
 import { 
     Users, Plus, Search, Trash2, Shield, ShieldAlert, AlertTriangle, 
     X, Loader2, CheckCircle2, Sliders, Globe, Lock, BookOpen, 
-    ChevronDown, ChevronUp, UserMinus, UserX, AlertOctagon, HelpCircle 
+    ChevronDown, ChevronUp, UserMinus, UserX, AlertOctagon, HelpCircle, 
+    MessageSquare, Pencil 
 } from 'lucide-react';
+import GroupEditModal from './GroupEditModal';
+import AdminChatPanel from './AdminChatPanel';
 
 export default function StudyGroupsAdminPage() {
     const [groups, setGroups] = useState<any[]>([]);
@@ -21,6 +24,10 @@ export default function StudyGroupsAdminPage() {
     const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
     const [roster, setRoster] = useState<any[]>([]);
     const [rosterLoading, setRosterLoading] = useState(false);
+
+    // Edit & Chat modal state
+    const [editGroup, setEditGroup] = useState<any | null>(null);
+    const [chatGroup, setChatGroup] = useState<any | null>(null);
 
     // Create lounge form states
     const [formData, setFormData] = useState({
@@ -312,23 +319,32 @@ export default function StudyGroupsAdminPage() {
                                                 </div>
                                             </div>
                                             
-                                            <div className="flex items-center gap-2 md:self-center shrink-0">
+                                            <div className="flex items-center gap-2 md:self-center shrink-0 flex-wrap">
+                                                <button
+                                                    onClick={() => setEditGroup(group)}
+                                                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-all">
+                                                    <Pencil className="w-3.5 h-3.5" /> Edit
+                                                </button>
+                                                <button
+                                                    onClick={() => setChatGroup(group)}
+                                                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 transition-all">
+                                                    <MessageSquare className="w-3.5 h-3.5" /> Chat
+                                                </button>
                                                 <button
                                                     onClick={() => handleToggleExpandGroup(group.id)}
-                                                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-bold transition-all border ${
+                                                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold transition-all border ${
                                                         isExpanded 
                                                             ? 'bg-slate-100 border-slate-300 text-slate-700' 
                                                             : 'bg-[#000AC3]/5 border-transparent text-[#000AC3] hover:bg-[#000AC3]/10'
                                                     }`}>
-                                                    <Users className="w-4 h-4" />
-                                                    Roster & Moderation
-                                                    {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                                    <Users className="w-3.5 h-3.5" /> Roster
+                                                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                                                 </button>
                                                 <button
                                                     onClick={() => handleDeleteLounge(group.id)}
-                                                    className="p-2.5 border border-slate-200 hover:border-red-200 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-all"
+                                                    className="p-2 border border-slate-200 hover:border-red-200 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-all"
                                                     title="Delete Lounge">
-                                                    <Trash2 className="w-4.5 h-4.5" />
+                                                    <Trash2 className="w-4 h-4" />
                                                 </button>
                                             </div>
                                         </div>
@@ -638,6 +654,23 @@ export default function StudyGroupsAdminPage() {
                         </form>
                     </div>
                 </div>
+            )}
+
+            {/* Edit Modal */}
+            {editGroup && (
+                <GroupEditModal
+                    group={editGroup}
+                    onClose={() => setEditGroup(null)}
+                    onSaved={() => { setEditGroup(null); fetchGroups(); }}
+                />
+            )}
+
+            {/* Admin Chat Panel */}
+            {chatGroup && (
+                <AdminChatPanel
+                    group={chatGroup}
+                    onClose={() => setChatGroup(null)}
+                />
             )}
         </div>
     );

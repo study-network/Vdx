@@ -72,6 +72,24 @@ export async function GET(request: Request) {
             return NextResponse.json({ success: true, data: roster });
         }
 
+        // Fetch messages for admin chat panel
+        if (action === 'messages') {
+            const groupId = sanitizeParam(searchParams.get('groupId'));
+            if (!groupId) {
+                return NextResponse.json({ success: false, error: 'groupId is required' }, { status: 400 });
+            }
+
+            const { data: messages, error } = await supabaseAdmin
+                .from('study_group_messages')
+                .select('*')
+                .eq('group_id', groupId)
+                .order('created_at', { ascending: false })
+                .limit(100);
+
+            if (error) throw error;
+            return NextResponse.json({ success: true, data: (messages || []).reverse() });
+        }
+
         return NextResponse.json({ success: false, error: 'Invalid GET action' }, { status: 400 });
     }, { adminOnly: true });
 }
@@ -151,6 +169,96 @@ export async function POST(request: Request) {
                 })
                 .eq('group_id', groupId)
                 .eq('user_id', userId)
+                .select()
+                .single();
+
+            if (error) throw error;
+            return NextResponse.json({ success: true, data });
+        }
+
+        // Update group settings (name, avatar, schedule, self-destruct, member limit)
+        if (action === 'update') {
+            const groupId = sanitizeParam(body.groupId);
+            if (!groupId) {
+                return NextResponse.json({ success: false, error: 'groupId is required' }, { status: 400 });
+            }
+
+            const updatePayload: Record<string, any> = {};
+
+            if (body.name !== undefined) updatePayload.name = sanitizeParam(body.name);
+            if (body.description !== undefined) updatePayload.description = sanitizeParam(body.description);
+            if (body.avatarUrl !== undefined) updatePayload.avatar_url = body.avatarUrl;
+            if (body.maxMembers !== undefined) updatePayload.max_members = Math.min(Math.max(parseInt(body.maxMembers) || 5, 5), 90);
+            if (body.isPrivate !== undefined) updatePayload.is_private = body.isPrivate === true;
+            if (body.weeklyXpGoal !== undefined) updatePayload.weekly_xp_goal = parseInt(body.weeklyXpGoal) || 5000;
+            if (body.chatStartTime !== undefined) updatePayload.chat_start_time = body.chatStartTime || null;
+            if (body.chatEndTime !== undefined) updatePayload.chat_end_time = body.chatEndTime || null;
+            if (body.selfDestructEnabled !== undefined) updatePayload.self_destruct_enabled = body.selfDestructEnabled === true;
+            if (body.selfDestructHours !== undefined) updatePayload.self_destruct_hours = parseInt(body.selfDestructHours) || 24;
+
+            if (Object.keys(updatePayload).length === 0) {
+                return NextResponse.json({ success: false, error: 'No fields to update' }, { status: 400 });
+            }
+
+            const { data, error } = await supabaseAdmin
+                .from('study_groups')
+                .update(updatePayload)
+                .eq('id', groupId)
+                .select()
+                .single();
+
+            if (error) throw error;
+            return NextResponse.json({ success: true, data });
+        }
+
+        // Refresh invite code
+        if (action === 'refresh_invite') {
+            const groupId = sanitizeParam(body.groupId);
+            if (!groupId) {
+                return NextResponse.json({ success: false, error: 'groupId is required' }, { status: 400 });
+            }
+
+            let newCode = generateInviteCode();
+            let isUnique = false;
+            let attempts = 0;
+            while (!isUnique && attempts < 5) {
+                const { data: existing } = await supabaseAdmin
+                    .from('study_groups')
+                    .select('id')
+                    .eq('invite_code', newCode)
+                    .maybeSingle();
+                if (!existing) { isUnique = true; } else { newCode = generateInviteCode(); attempts++; }
+            }
+
+            const { data, error } = await supabaseAdmin
+                .from('study_groups')
+                .update({ invite_code: newCode })
+                .eq('id', groupId)
+                .select()
+                .single();
+
+            if (error) throw error;
+            return NextResponse.json({ success: true, data });
+        }
+
+        // Admin sends message to a group
+        if (action === 'send_message') {
+            const groupId = sanitizeParam(body.groupId);
+            const messageText = sanitizeParam(body.messageText);
+
+            if (!groupId || !messageText) {
+                return NextResponse.json({ success: false, error: 'groupId and messageText are required' }, { status: 400 });
+            }
+
+            const { data, error } = await supabaseAdmin
+                .from('study_group_messages')
+                .insert({
+                    group_id: groupId,
+                    user_id: 'admin_panel',
+                    sender_name: 'VidyaX Admin',
+                    message_text: messageText,
+                    message_type: 'text'
+                })
                 .select()
                 .single();
 
