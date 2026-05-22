@@ -192,7 +192,7 @@ export async function POST(request: Request) {
                 .eq('group_id', targetGroup.id);
 
             if (countErr) throw countErr;
-            const maxMembers = targetGroup.max_members ?? 20;
+            const maxMembers = targetGroup.max_members ?? 90;
             if (count && count >= maxMembers) {
                 return NextResponse.json({ success: false, error: `Group is full (max ${maxMembers} members)` }, { status: 400 });
             }

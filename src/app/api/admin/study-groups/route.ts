@@ -1,0 +1,183 @@
+import { NextResponse } from 'next/server';
+import { supabaseAdmin } from '@/lib/supabase-admin';
+import { securedHandler, sanitizeParam } from '@/lib/api-auth';
+
+// Helper to generate a random 6-character alphanumeric uppercase invite code
+function generateInviteCode(): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+}
+
+/**
+ * Administrative Study Groups Management Endpoint
+ * Protected: Admin Only
+ */
+export async function GET(request: Request) {
+    return securedHandler(request, async () => {
+        const { searchParams } = new URL(request.url);
+        const action = sanitizeParam(searchParams.get('action'));
+
+        if (action === 'list') {
+            const { data: groups, error } = await supabaseAdmin
+                .from('study_groups')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) throw error;
+            return NextResponse.json({ success: true, data: groups || [] });
+        }
+
+        if (action === 'members') {
+            const groupId = sanitizeParam(searchParams.get('groupId'));
+            if (!groupId) {
+                return NextResponse.json({ success: false, error: 'groupId is required' }, { status: 400 });
+            }
+
+            // 1. Fetch group membership
+            const { data: members, error: membersErr } = await supabaseAdmin
+                .from('study_group_members')
+                .select('user_id, joined_at, is_banned, suspended_until, role')
+                .eq('group_id', groupId)
+                .order('joined_at', { ascending: true });
+
+            if (membersErr) throw membersErr;
+            if (!members || members.length === 0) {
+                return NextResponse.json({ success: true, data: [] });
+            }
+
+            // 2. Fetch user names from the users profile table to show on roster
+            const userIds = members.map(m => m.user_id);
+            const { data: profiles, error: profilesErr } = await supabaseAdmin
+                .from('users')
+                .select('id, name')
+                .in('id', userIds);
+
+            if (profilesErr) throw profilesErr;
+
+            const profileMap = new Map(profiles?.map(p => [p.id, p.name]) || []);
+
+            const roster = members.map(m => ({
+                userId: m.user_id,
+                name: profileMap.get(m.user_id) || 'Student',
+                joinedAt: m.joined_at,
+                isBanned: m.is_banned,
+                suspendedUntil: m.suspended_until,
+                role: m.role
+            }));
+
+            return NextResponse.json({ success: true, data: roster });
+        }
+
+        return NextResponse.json({ success: false, error: 'Invalid GET action' }, { status: 400 });
+    }, { adminOnly: true });
+}
+
+export async function POST(request: Request) {
+    return securedHandler(request, async () => {
+        const body = await request.json();
+        const action = sanitizeParam(body.action);
+
+        if (action === 'create') {
+            const name = sanitizeParam(body.name);
+            const description = sanitizeParam(body.description) || '';
+            const examCategory = sanitizeParam(body.examCategory) || 'General';
+            const isPrivate = body.isPrivate === true;
+            const weeklyXpGoal = body.weeklyXpGoal ? parseInt(body.weeklyXpGoal) : 5000;
+            const maxMembers = body.maxMembers ? parseInt(body.maxMembers) : 90;
+
+            if (!name) {
+                return NextResponse.json({ success: false, error: 'Group name is required' }, { status: 400 });
+            }
+
+            // Generate unique invite code
+            let inviteCode = generateInviteCode();
+            let isUnique = false;
+            let attempts = 0;
+
+            while (!isUnique && attempts < 5) {
+                const { data: existing } = await supabaseAdmin
+                    .from('study_groups')
+                    .select('id')
+                    .eq('invite_code', inviteCode)
+                    .maybeSingle();
+
+                if (!existing) {
+                    isUnique = true;
+                } else {
+                    inviteCode = generateInviteCode();
+                    attempts++;
+                }
+            }
+
+            // Create Group (created_by is set to a special constant representing Admin)
+            const { data: group, error } = await supabaseAdmin
+                .from('study_groups')
+                .insert({
+                    name,
+                    description,
+                    exam_category: examCategory,
+                    invite_code: inviteCode,
+                    created_by: 'admin_panel',
+                    weekly_xp_goal: weeklyXpGoal,
+                    is_private: isPrivate,
+                    max_members: maxMembers
+                })
+                .select()
+                .single();
+
+            if (error) throw error;
+            return NextResponse.json({ success: true, data: group });
+        }
+
+        if (action === 'moderate') {
+            const groupId = sanitizeParam(body.groupId);
+            const userId = sanitizeParam(body.userId);
+            const isBanned = body.isBanned === true;
+            const suspendedUntil = body.suspendedUntil || null; // ISO string
+
+            if (!groupId || !userId) {
+                return NextResponse.json({ success: false, error: 'groupId and userId required' }, { status: 400 });
+            }
+
+            const { data, error } = await supabaseAdmin
+                .from('study_group_members')
+                .update({
+                    is_banned: isBanned,
+                    suspended_until: suspendedUntil
+                })
+                .eq('group_id', groupId)
+                .eq('user_id', userId)
+                .select()
+                .single();
+
+            if (error) throw error;
+            return NextResponse.json({ success: true, data });
+        }
+
+        return NextResponse.json({ success: false, error: 'Invalid POST action' }, { status: 400 });
+    }, { adminOnly: true });
+}
+
+export async function DELETE(request: Request) {
+    return securedHandler(request, async () => {
+        const { searchParams } = new URL(request.url);
+        const groupId = sanitizeParam(searchParams.get('groupId'));
+
+        if (!groupId) {
+            return NextResponse.json({ success: false, error: 'groupId required' }, { status: 400 });
+        }
+
+        // Delete the study group. Referencing tables (messages, members) will cascade delete!
+        const { error } = await supabaseAdmin
+            .from('study_groups')
+            .delete()
+            .eq('id', groupId);
+
+        if (error) throw error;
+        return NextResponse.json({ success: true });
+    }, { adminOnly: true });
+}

@@ -22,6 +22,7 @@ import {
   FolderOpen,
   Bug,
   Megaphone,
+  Users,
 } from 'lucide-react';
 
 const navSections = [
@@ -48,6 +49,7 @@ const navSections = [
     items: [
       { name: 'Top Achievers', path: '/achievers', icon: Trophy },
       { name: 'User Approvals', path: '/approvals', icon: UserCheck },
+      { name: 'Study Groups', path: '/groups', icon: Users },
       { name: 'Notifications', path: '/notifications', icon: Bell },
     ],
   },

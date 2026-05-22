@@ -79,6 +79,8 @@ async function handleProxy(request: Request, pathStr: string) {
         headersToSend.set(key, value);
     });
 
+    let isUsingGlobalToken = false;
+
     // Set correct upstream headers
     if (isPenpencil) {
         headersToSend.set('Host', 'api.penpencil.co');
@@ -89,13 +91,17 @@ async function handleProxy(request: Request, pathStr: string) {
             headersToSend.set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
         }
 
-        // Always prefer the database-managed active Penpencil token for upstream Penpencil APIs
-        const pwAuthToken = await getPwAuthToken();
-        if (pwAuthToken) {
-            headersToSend.set('Authorization', `Bearer ${pwAuthToken}`);
-        } else if (headersToSend.has('authorization')) {
-            const incomingAuth = headersToSend.get('authorization');
-            if (incomingAuth) headersToSend.set('Authorization', incomingAuth);
+        // Respect the user's logged-in token passed in Authorization header if present.
+        // Otherwise, fall back to the database-managed global Penpencil token.
+        const clientAuth = request.headers.get('authorization') || request.headers.get('Authorization');
+        if (clientAuth) {
+            headersToSend.set('Authorization', clientAuth);
+        } else {
+            const pwAuthToken = await getPwAuthToken();
+            if (pwAuthToken) {
+                headersToSend.set('Authorization', `Bearer ${pwAuthToken}`);
+                isUsingGlobalToken = true;
+            }
         }
     } else {
         // Set exact headers from user's curl to match cf_clearance browser signature
@@ -134,8 +140,8 @@ async function handleProxy(request: Request, pathStr: string) {
         const cfClearance = await getPwCfClearance();
         const pwAuthToken = await getPwAuthToken();
 
-        if (cfClearance) cookieMap['cf_clearance'] = cfClearance;
-        if (pwAuthToken) cookieMap['auth_token'] = pwAuthToken;
+        if (cfClearance && !cookieMap['cf_clearance']) cookieMap['cf_clearance'] = cfClearance;
+        if (pwAuthToken && !cookieMap['auth_token']) cookieMap['auth_token'] = pwAuthToken;
 
         const mergedCookieString = Object.entries(cookieMap)
             .map(([name, value]) => `${name}=${value}`)
@@ -186,7 +192,7 @@ async function handleProxy(request: Request, pathStr: string) {
                 } catch (_) {}
             }
 
-            if (shouldRefresh) {
+            if (shouldRefresh && isUsingGlobalToken) {
                 console.log('[pw-proxy] Detected Penpencil authorization error. Attempting automatic token refresh...');
                 const newToken = await refreshGlobalPwToken();
                 if (newToken) {
