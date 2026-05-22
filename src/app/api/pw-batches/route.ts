@@ -11,6 +11,9 @@
  * and cached in memory — no per-request disk I/O.
  */
 
+// Cache at Vercel edge for 30 minutes (static JSON data)
+export const revalidate = 1800;
+
 import { NextResponse } from 'next/server';
 import batchesRaw from '@/data/pw-batches.json';
 
@@ -134,5 +137,7 @@ export async function GET(request: Request) {
     },
     source: 'static',
     routeKey: 'batches',
+  }, {
+    headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' },
   });
 }

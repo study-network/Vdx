@@ -1,6 +1,6 @@
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
-export const fetchCache = 'force-no-store';
+// Allow Vercel edge caching for static PW batch data
+// PW batches JSON is loaded once per cold start — safe to cache at edge
+export const revalidate = 600; // Revalidate every 10 minutes
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { autoDecrypt } from '@/lib/decrypt';
@@ -94,7 +94,7 @@ export async function GET(request: Request) {
                     },
                     source: 'static',
                 }, {
-                    headers: { 'Cache-Control': 'public, max-age=300, stale-while-revalidate=600' },
+                    headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' },
                 });
             }
             // ── End PW early-exit ─────────────────────────────────────────────────
