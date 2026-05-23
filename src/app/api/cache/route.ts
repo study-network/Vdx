@@ -17,16 +17,14 @@ export async function GET(request: Request) {
 
             if (error) throw error;
 
-            const { data: sizeData } = await supabaseAdmin
-                .from('api_cache')
-                .select('cache_key');
-
+            // ⚡ Bolt: Removed O(N) database scan (fetching all cache keys) just to get the length.
+            // Reusing the exact count from the paginated query above reduces database memory usage and network payload.
             return NextResponse.json({
                 success: true,
                 data: {
                     entries: data || [],
                     totalEntries: count || 0,
-                    totalKeys: (sizeData || []).length,
+                    totalKeys: count || 0,
                 },
             });
         } catch (error: any) {
