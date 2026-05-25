@@ -2,8 +2,20 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { checkRateLimit, getRateLimitIdentifier, API_RATE_LIMIT } from './rate-limiter';
+import * as crypto from 'crypto';
 
 const API_KEY = process.env.API_SECRET_KEY || '';
+
+/**
+ * Securely compare two strings to prevent timing attacks.
+ */
+export function secureCompare(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase());
@@ -16,7 +28,7 @@ export function isApiKeyValid(request: Request): boolean {
   if (process.env.NODE_ENV === 'development' && !API_KEY) return true;
   if (!API_KEY) return false; // Fail safe: if no key is configured, no key is valid
   const key = request.headers.get('x-api-key');
-  return !!key && key === API_KEY;
+  return !!key && secureCompare(key, API_KEY);
 }
 
 /**
@@ -41,7 +53,7 @@ export async function isAdminSession(): Promise<boolean> {
       return false;
     }
     return ADMIN_EMAILS.includes(userEmail);
-  } catch (error) {
+  } catch (_error) {
     return false;
   }
 }
@@ -132,7 +144,7 @@ export async function securedHandler(
   // 3. Run handler
   try {
     return await handler();
-  } catch (error: any) {
+  } catch (error: unknown) {
     return handleError(error);
   }
 }
@@ -141,9 +153,10 @@ export async function securedHandler(
  * Centralized error handler for API routes.
  * Logs full error server-side, but hides details from client in production.
  */
-export function handleError(error: any): NextResponse {
-  const message = error.message || 'Unknown error';
-  const stack = error.stack || '';
+export function handleError(error: unknown): NextResponse {
+  const err = error instanceof Error ? error : new Error(String(error));
+  const message = err.message || 'Unknown error';
+  const stack = err.stack || '';
 
   console.error('[API Error]', {
     message,
@@ -151,7 +164,7 @@ export function handleError(error: any): NextResponse {
     timestamp: new Date().toISOString(),
   });
 
-  const response: any = {
+  const response: Record<string, unknown> = {
     success: false,
     error: 'Internal server error',
   };
