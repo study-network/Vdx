@@ -16,6 +16,7 @@ export const revalidate = 1800;
 
 import { NextResponse } from 'next/server';
 import batchesRaw from '@/data/pw-batches.json';
+import { secureCompare } from '@/lib/api-auth';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface Batch {
@@ -63,7 +64,7 @@ function matchesBatch(batch: Batch, query: string): boolean {
 export async function GET(request: Request) {
   // 1. Auth check — read x-api-key from request headers directly (Next.js 15 compatible)
   const apiKey = request.headers.get('x-api-key') ?? '';
-  if (!API_KEY || apiKey !== API_KEY) {
+  if (!API_KEY || !secureCompare(apiKey, API_KEY)) {
     return NextResponse.json(
       { success: false, error: 'Unauthorized' },
       { status: 401 }
