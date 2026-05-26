@@ -14,18 +14,16 @@ export async function GET(request: Request) {
             }
 
             // Run independent queries in parallel to reduce latency
+            // ⚡ Bolt Optimization: Combines multiple duplicate enrollments/batches database queries into single scans,
+            // cutting the database roundtrips for this route from 6 down to 3, saving significant database load
+            // and API latency. We calculate unique counts and totals in-memory from the resulting single dataset.
             const [
-                { count: batchCount },
-                { count: enrollmentCount },
-                { data: uniqueUsers },
                 { data: enrollments },
                 { data: recentEnrollments },
                 { data: batches }
             ] = await Promise.all([
-                supabaseAdmin.from('batches').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('userId').eq('appId', appId),
                 supabaseAdmin.from('enrollments').select(`
+                    userId,
                     batchId,
                     batch:batches (title, status)
                 `).eq('appId', appId),
@@ -37,7 +35,9 @@ export async function GET(request: Request) {
                 supabaseAdmin.from('batches').select('id').eq('appId', appId)
             ]);
 
-            const uniqueUserCount = new Set((uniqueUsers || []).map((u: { userId: string }) => u.userId)).size;
+            const batchCount = batches ? batches.length : 0;
+            const enrollmentCount = enrollments ? enrollments.length : 0;
+            const uniqueUserCount = new Set((enrollments || []).map((u: { userId?: string }) => u.userId)).size;
 
             const batchEnrollmentMap: Record<string, { title: string; status: string; count: number }> = {};
             (enrollments || []).forEach((eObj: unknown) => {
