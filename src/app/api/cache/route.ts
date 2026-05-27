@@ -17,16 +17,18 @@ export async function GET(request: Request) {
 
             if (error) throw error;
 
-            const { data: sizeData } = await supabaseAdmin
+            // ⚡ Bolt: Fetch exact count directly from database instead of transferring all cache_keys over the network
+            // Reduces memory footprint and prevents O(N) database scans
+            const { count: totalKeys } = await supabaseAdmin
                 .from('api_cache')
-                .select('cache_key');
+                .select('*', { count: 'exact', head: true });
 
             return NextResponse.json({
                 success: true,
                 data: {
                     entries: data || [],
                     totalEntries: count || 0,
-                    totalKeys: (sizeData || []).length,
+                    totalKeys: totalKeys || 0,
                 },
             });
         } catch (error: any) {
