@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { secureCompare } from '@/lib/api-auth';
 
 const SW_ALLOWED_HOSTS = [
     'selectionwaylive.hranker.com',
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
 
     // Auth check
     const expectedKey = process.env.API_SECRET_KEY || '';
-    if (expectedKey && apiKey !== expectedKey) {
+    if (expectedKey && !secureCompare(apiKey, expectedKey)) {
         return new Response('Unauthorized', { status: 401 });
     }
 
