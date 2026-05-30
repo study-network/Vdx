@@ -1,0 +1,4 @@
+
+## 2024-05-30 - Optimize Array Iteration and Date Parsing in Analytics
+**Learning:** Found an anti-pattern in Next.js analytics API routes where data transformation functions loop through the entire raw results array multiple times (e.g., using `forEach` and `filter` multiple times) and repeatedly parse dates (`new Date(x).getTime()`). This results in unnecessary overhead proportional to the size of the results block.
+**Action:** Always prefer a single-pass `for` loop that performs calculations, counts, and map reductions together, which is especially beneficial in Node.js endpoints transforming large datasets. When grouping rows by multiple time buckets, calculate the `diff` from `Date.now()` just once per row and cascade the increment through tiered intervals (`< 30D`, `< 7D`, `< 24H`).
