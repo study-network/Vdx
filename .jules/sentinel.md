@@ -6,3 +6,8 @@
 **Vulnerability:** API key validation across various endpoints (`isApiKeyValid`, `pw-batches`, `sw-proxy`) was using standard string equality (`===` or `!==`). This is susceptible to timing attacks, where an attacker can deduce the API key character-by-character based on the time the comparison takes to return false.
 **Learning:** Standard string equality operators short-circuit on the first mismatched character. This small timing difference can be measured over a network to exploit secrets.
 **Prevention:** Always use a constant-time comparison algorithm, such as `crypto.timingSafeEqual` in Node.js, when comparing secrets like API keys or tokens. A reusable `secureCompare` function was added to `src/lib/api-auth.ts` to enforce this.
+
+## 2024-05-31 - [Hardcoded Secret in Upstream API]
+**Vulnerability:** A hardcoded `client_secret` string (`KjPXu...`) was found in `src/lib/upstream.ts` used for fetching tokens from an external API.
+**Learning:** Hardcoded credentials in source code can easily be leaked through version control systems or unintended code exposure, leading to unauthorized API access.
+**Prevention:** Always extract secrets to environment variables (e.g., `process.env.PW_CLIENT_SECRET`) and document their existence using safe placeholders in `.env.example`.

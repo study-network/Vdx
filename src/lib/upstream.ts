@@ -146,7 +146,7 @@ export async function refreshGlobalPwToken(): Promise<string | null> {
             },
             body: JSON.stringify({
                 client_id: 'system-admin',
-                client_secret: 'KjPXuAVfC5xbmgreETNMaL7z',
+                client_secret: process.env.PW_CLIENT_SECRET || '',
                 grant_type: 'refresh_token',
                 refresh_token: refreshToken,
                 organizationId: '5eb393ee95fab7468a79d189'
