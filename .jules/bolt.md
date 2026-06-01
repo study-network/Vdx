@@ -1,0 +1,4 @@
+
+## 2024-05-18 - Single-Pass Iteration for Backend Node.js APIs
+**Learning:** The previous implementation in `src/app/api/version-analytics/route.ts` processed the un-paginated `allSessions` dataset with five separate O(N) array traversals (`.forEach` and `.filter`) to compute distributions and active user counts. Additionally, it parsed the `last_seen` string via `new Date().getTime()` three separate times per session. In V8/Node.js environments, this causes significant CPU overhead and heavy garbage collection pressure when processing thousands of records at once.
+**Action:** When calculating multiple aggregates or filters over the same large dataset (especially in backend API routes), always use a single-pass `for` loop to accumulate all necessary metrics simultaneously and cache expensive operations (like `new Date()`) within the loop.

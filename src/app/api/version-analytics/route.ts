@@ -67,35 +67,42 @@ export async function GET() {
 
         const allSessions = sessions || [];
 
-        // Version distribution counts
+        // ⚡ Bolt Optimization: Single-pass iteration
+        // Replaced 5 chained array iterations (.forEach, .filter) and 3 redundant Date parsing calls per session
+        // with a single loop to reduce CPU overhead and garbage collection pressure on large datasets.
         const versionMap: Record<string, number> = {};
-        allSessions.forEach((s) => {
+        const platformMap: Record<string, number> = {};
+
+        let active24h = 0;
+        let active7d = 0;
+        let active30d = 0;
+
+        const now = Date.now();
+        const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+        const SEVEN_DAYS_MS = 7 * ONE_DAY_MS;
+        const THIRTY_DAYS_MS = 30 * ONE_DAY_MS;
+
+        for (const s of allSessions) {
+            // Version distribution
             const v = s.app_version || 'unknown';
             versionMap[v] = (versionMap[v] || 0) + 1;
-        });
+
+            // Platform distribution
+            const p = s.platform || 'unknown';
+            platformMap[p] = (platformMap[p] || 0) + 1;
+
+            // Active users
+            if (s.last_seen) {
+                const timeDiff = now - new Date(s.last_seen).getTime();
+                if (timeDiff < ONE_DAY_MS) active24h++;
+                if (timeDiff < SEVEN_DAYS_MS) active7d++;
+                if (timeDiff < THIRTY_DAYS_MS) active30d++;
+            }
+        }
 
         const versionDistribution = Object.entries(versionMap)
             .map(([version, count]) => ({ version, count }))
             .sort((a, b) => b.count - a.count);
-
-        // Active users (seen in last 24h / 7d / 30d)
-        const now = Date.now();
-        const active24h = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 24 * 60 * 60 * 1000
-        ).length;
-        const active7d = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 7 * 24 * 60 * 60 * 1000
-        ).length;
-        const active30d = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 30 * 24 * 60 * 60 * 1000
-        ).length;
-
-        // Platform distribution
-        const platformMap: Record<string, number> = {};
-        allSessions.forEach((s) => {
-            const p = s.platform || 'unknown';
-            platformMap[p] = (platformMap[p] || 0) + 1;
-        });
 
         return NextResponse.json({
             success: true,
