@@ -147,8 +147,8 @@ export default function ModulesPage() {
                                     <Link href={`/modules/${mod.id}`} className="flex items-center gap-1 text-sm font-semibold text-[#000AC3] hover:text-blue-800 transition-colors">
                                         <Puzzle className="w-4 h-4" /> Edit Pipeline
                                     </Link>
-                                    <button onClick={() => handleDelete(mod.id)} className="flex items-center gap-1 text-sm font-semibold text-slate-400 hover:text-red-500 transition-colors">
-                                        <Trash2 className="w-4 h-4" /> Delete
+                                    <button aria-label={`Delete module ${mod.name}`} onClick={() => handleDelete(mod.id)} className="flex items-center gap-1 text-sm font-semibold text-slate-400 hover:text-red-500 transition-colors">
+                                        <Trash2 aria-hidden="true" className="w-4 h-4" /> Delete
                                     </button>
                                 </div>
                             </div>
@@ -161,27 +161,27 @@ export default function ModulesPage() {
             {showCreate && (
                 <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-xl relative">
-                        <button onClick={() => setShowCreate(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+                        <button aria-label="Close modal" onClick={() => setShowCreate(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-700"><X aria-hidden="true" className="w-5 h-5" /></button>
                         <h2 className="text-xl font-bold text-slate-900 mb-1">Create Logic Module</h2>
                         <p className="text-sm text-slate-500 mb-5">Define a reusable playback pipeline</p>
                         <form onSubmit={handleCreate} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1">Module ID (slug) *</label>
-                                <input required value={newModule.id} onChange={e => setNewModule({ ...newModule, id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} type="text" className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono" placeholder="e.g. pw-drm, direct-play" />
+                                <label htmlFor="moduleId" className="block text-sm font-semibold text-slate-700 mb-1">Module ID (slug) *</label>
+                                <input id="moduleId" required value={newModule.id} onChange={e => setNewModule({ ...newModule, id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} type="text" className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono" placeholder="e.g. pw-drm, direct-play" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1">Display Name *</label>
-                                <input required value={newModule.name} onChange={e => setNewModule({ ...newModule, name: e.target.value })} type="text" className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]" placeholder="e.g. PW DRM Player" />
+                                <label htmlFor="moduleName" className="block text-sm font-semibold text-slate-700 mb-1">Display Name *</label>
+                                <input id="moduleName" required value={newModule.name} onChange={e => setNewModule({ ...newModule, name: e.target.value })} type="text" className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]" placeholder="e.g. PW DRM Player" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1">Type</label>
-                                <select value={newModule.type} onChange={e => setNewModule({ ...newModule, type: e.target.value })} className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]">
+                                <label htmlFor="moduleType" className="block text-sm font-semibold text-slate-700 mb-1">Type</label>
+                                <select id="moduleType" value={newModule.type} onChange={e => setNewModule({ ...newModule, type: e.target.value })} className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]">
                                     {MODULE_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1">Description</label>
-                                <textarea value={newModule.description} onChange={e => setNewModule({ ...newModule, description: e.target.value })} rows={2} className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]" placeholder="Describe what this module does..." />
+                                <label htmlFor="moduleDescription" className="block text-sm font-semibold text-slate-700 mb-1">Description</label>
+                                <textarea id="moduleDescription" value={newModule.description} onChange={e => setNewModule({ ...newModule, description: e.target.value })} rows={2} className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3]" placeholder="Describe what this module does..." />
                             </div>
                             <button disabled={creating} type="submit" className="w-full py-3 bg-[#000AC3] text-white font-bold rounded-lg shadow-md hover:bg-blue-800 disabled:opacity-50 mt-2">
                                 {creating ? 'Creating...' : 'Create Module'}
