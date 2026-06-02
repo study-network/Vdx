@@ -150,9 +150,9 @@ export default function ModuleBuilderPage() {
                             <span className="px-1.5 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-bold rounded font-mono">{step.method || 'GET'}</span>
                         </div>
                         <div className="flex items-center gap-1">
-                            <button onClick={(e) => { e.stopPropagation(); moveStep(idx, 'up', isContent); }} disabled={idx === 0} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); moveStep(idx, 'down', isContent); }} disabled={idx === stepList.length - 1} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); removeStep(step.id, isContent); }} className="p-1 text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                            <button aria-label={`Move step ${step.name} up`} onClick={(e) => { e.stopPropagation(); moveStep(idx, 'up', isContent); }} disabled={idx === 0} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"><ChevronUp aria-hidden="true" className="w-4 h-4" /></button>
+                            <button aria-label={`Move step ${step.name} down`} onClick={(e) => { e.stopPropagation(); moveStep(idx, 'down', isContent); }} disabled={idx === stepList.length - 1} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"><ChevronDown aria-hidden="true" className="w-4 h-4" /></button>
+                            <button aria-label={`Delete step ${step.name}`} onClick={(e) => { e.stopPropagation(); removeStep(step.id, isContent); }} className="p-1 text-slate-400 hover:text-red-500"><Trash2 aria-hidden="true" className="w-4 h-4" /></button>
                         </div>
                     </div>
 
@@ -161,56 +161,56 @@ export default function ModuleBuilderPage() {
                         <div className="p-5 space-y-4 bg-white">
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Step ID</label>
-                                    <input value={step.id} onChange={e => updateStep(step.id, 'id', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''), isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="e.g. fetchVideo" />
+                                    <label htmlFor={`step-${step.id}-id`} className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Step ID</label>
+                                    <input id={`step-${step.id}-id`} value={step.id} onChange={e => updateStep(step.id, 'id', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''), isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="e.g. fetchVideo" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Step Name</label>
-                                    <input value={step.name} onChange={e => updateStep(step.id, 'name', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" placeholder="e.g. Fetch Video URL" />
+                                    <label htmlFor={`step-${step.id}-name`} className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Step Name</label>
+                                    <input id={`step-${step.id}-name`} value={step.name} onChange={e => updateStep(step.id, 'name', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" placeholder="e.g. Fetch Video URL" />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">API URL</label>
-                                <input value={step.url} onChange={e => updateStep(step.id, 'url', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="https://apiserverpro.netlify.app/api/pw/video" />
+                                <label htmlFor={`step-${step.id}-url`} className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">API URL</label>
+                                <input id={`step-${step.id}-url`} value={step.url} onChange={e => updateStep(step.id, 'url', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="https://apiserverpro.netlify.app/api/pw/video" />
                                 <p className="text-[10px] text-slate-400 mt-1">The external API URL this step will call</p>
                             </div>
 
                             <div className="grid grid-cols-3 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Method</label>
-                                    <select value={step.method || 'GET'} onChange={e => updateStep(step.id, 'method', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm">
+                                    <label htmlFor={`step-${step.id}-method`} className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Method</label>
+                                    <select id={`step-${step.id}-method`} value={step.method || 'GET'} onChange={e => updateStep(step.id, 'method', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm">
                                         <option value="GET">GET</option>
                                         <option value="POST">POST</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Response Key</label>
-                                    <input value={step.responseKey || ''} onChange={e => updateStep(step.id, 'responseKey', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="data" />
+                                    <label htmlFor={`step-${step.id}-responseKey`} className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Response Key</label>
+                                    <input id={`step-${step.id}-responseKey`} value={step.responseKey || ''} onChange={e => updateStep(step.id, 'responseKey', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="data" />
                                 </div>
                                 <div className="flex items-end pb-1">
-                                    <label className="flex items-center gap-2 cursor-pointer">
-                                        <input type="checkbox" checked={step.isEncrypted || false} onChange={e => updateStep(step.id, 'isEncrypted', e.target.checked, isContent)} className="w-4 h-4 text-[#000AC3] border-gray-300 rounded" />
+                                    <label htmlFor={`step-${step.id}-encrypted`} className="flex items-center gap-2 cursor-pointer">
+                                        <input id={`step-${step.id}-encrypted`} type="checkbox" checked={step.isEncrypted || false} onChange={e => updateStep(step.id, 'isEncrypted', e.target.checked, isContent)} className="w-4 h-4 text-[#000AC3] border-gray-300 rounded" />
                                         <span className="text-sm font-medium text-slate-700">Encrypted</span>
                                     </label>
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Input Params (comma-separated)</label>
-                                <input value={(step.params || []).join(', ')} onChange={e => updateStep(step.id, 'params', e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean), isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="batchId, childId, subjectId" />
+                                <label htmlFor={`step-${step.id}-params`} className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Input Params (comma-separated)</label>
+                                <input id={`step-${step.id}-params`} value={(step.params || []).join(', ')} onChange={e => updateStep(step.id, 'params', e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean), isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="batchId, childId, subjectId" />
                                 <p className="text-[10px] text-slate-400 mt-1">Query params sent to this API. Values come from Flutter request or previous step outputs.</p>
                             </div>
 
                             <div>
-                                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Output Keys (comma-separated)</label>
-                                <input value={(step.outputKeys || []).join(', ')} onChange={e => updateStep(step.id, 'outputKeys', e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean), isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="url, signedUrl, kid, key" />
+                                <label htmlFor={`step-${step.id}-outputKeys`} className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Output Keys (comma-separated)</label>
+                                <input id={`step-${step.id}-outputKeys`} value={(step.outputKeys || []).join(', ')} onChange={e => updateStep(step.id, 'outputKeys', e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean), isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] font-mono text-sm" placeholder="url, signedUrl, kid, key" />
                                 <p className="text-[10px] text-slate-400 mt-1">Keys to extract from response. These become available as inputs for the next step.</p>
                             </div>
 
                             <div>
-                                <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Description</label>
-                                <input value={step.description || ''} onChange={e => updateStep(step.id, 'description', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" placeholder="What this step does..." />
+                                <label htmlFor={`step-${step.id}-description`} className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Description</label>
+                                <input id={`step-${step.id}-description`} value={step.description || ''} onChange={e => updateStep(step.id, 'description', e.target.value, isContent)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" placeholder="What this step does..." />
                             </div>
                         </div>
                     )}
@@ -228,14 +228,14 @@ export default function ModuleBuilderPage() {
             {/* Header */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-200">
                 <div className="flex items-center gap-4">
-                    <Link href="/modules" className="p-2 hover:bg-slate-100 rounded-full transition-colors"><ArrowLeft className="w-6 h-6 text-slate-600" /></Link>
+                    <Link aria-label="Back to Modules" href="/modules" className="p-2 hover:bg-slate-100 rounded-full transition-colors"><ArrowLeft aria-hidden="true" className="w-6 h-6 text-slate-600" /></Link>
                     <div>
                         <h1 className="text-2xl font-bold text-slate-900">{name}</h1>
                         <p className="text-sm text-slate-500 font-mono">{id}</p>
                     </div>
                 </div>
                 <button onClick={handleSave} disabled={saving} className="flex items-center gap-2 px-6 py-2.5 bg-[#000AC3] text-white rounded-lg font-bold shadow-md hover:bg-blue-800 disabled:opacity-50 transition-colors">
-                    <Save className="w-5 h-5" /> {saving ? 'Saving...' : 'Save Module'}
+                    <Save aria-hidden="true" className="w-5 h-5" /> {saving ? 'Saving...' : 'Save Module'}
                 </button>
             </div>
 
@@ -244,19 +244,19 @@ export default function ModuleBuilderPage() {
                 <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><Puzzle className="w-5 h-5 text-[#000AC3]" /> Module Info</h2>
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Name</label>
-                        <input value={name} onChange={e => setName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" />
+                        <label htmlFor="moduleName" className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Name</label>
+                        <input id="moduleName" value={name} onChange={e => setName(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" />
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Type</label>
-                        <select value={type} onChange={e => setType(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm">
+                        <label htmlFor="moduleType" className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Type</label>
+                        <select id="moduleType" value={type} onChange={e => setType(e.target.value)} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] bg-white text-sm">
                             {MODULE_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                         </select>
                     </div>
                 </div>
                 <div>
-                    <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Description</label>
-                    <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" />
+                    <label htmlFor="moduleDescription" className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Description</label>
+                    <textarea id="moduleDescription" value={description} onChange={e => setDescription(e.target.value)} rows={2} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" />
                 </div>
             </div>
 
