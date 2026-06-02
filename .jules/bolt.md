@@ -1,0 +1,3 @@
+## 2024-06-02 - Next.js Route Node.js Iteration Bottlenecks
+**Learning:** In Next.js API routes handling large Supabase queries, chaining multiple array iterations (like `.filter`, `.map`, `.forEach`) and redundantly parsing properties (like `Date(s.last_seen)`) creates massive CPU overhead and garbage collection pauses. This is especially true when calculating complex distributions (e.g., active user buckets: 24h, 7d, 30d).
+**Action:** Always combine array aggregations and filtering into a single-pass `for` loop, extracting and calculating properties exactly once per row to ensure O(N) performance instead of O(M*N).
