@@ -21,13 +21,13 @@ export async function GET(request: Request) {
         }
 
         // Get aggregate counts
-        const { data: likes } = await supabaseAdmin
-            .from('book_likes')
-            .select('type')
-            .eq('bookId', bookId);
-
-        const likeCount = (likes || []).filter((l: any) => l.type === 'like').length;
-        const dislikeCount = (likes || []).filter((l: any) => l.type === 'dislike').length;
+        const [
+            { count: likeCount },
+            { count: dislikeCount }
+        ] = await Promise.all([
+            supabaseAdmin.from('book_likes').select('*', { count: 'exact', head: true }).eq('bookId', bookId).eq('type', 'like'),
+            supabaseAdmin.from('book_likes').select('*', { count: 'exact', head: true }).eq('bookId', bookId).eq('type', 'dislike')
+        ]);
 
         // Get user's own like status
         let userLikeType: string | null = null;
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json({
             success: true,
-            data: { likeCount, dislikeCount, userLikeType },
+            data: { likeCount: likeCount || 0, dislikeCount: dislikeCount || 0, userLikeType },
         });
     } catch (error: any) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -88,13 +88,16 @@ export async function POST(request: Request) {
             }
 
             // Update aggregate counts on books table
-            const { data: allLikes } = await supabaseAdmin
-                .from('book_likes')
-                .select('type')
-                .eq('bookId', bookId);
+            const [
+                { count: likeCountRes },
+                { count: dislikeCountRes }
+            ] = await Promise.all([
+                supabaseAdmin.from('book_likes').select('*', { count: 'exact', head: true }).eq('bookId', bookId).eq('type', 'like'),
+                supabaseAdmin.from('book_likes').select('*', { count: 'exact', head: true }).eq('bookId', bookId).eq('type', 'dislike')
+            ]);
 
-            const likeCount = (allLikes || []).filter((l: any) => l.type === 'like').length;
-            const dislikeCount = (allLikes || []).filter((l: any) => l.type === 'dislike').length;
+            const likeCount = likeCountRes || 0;
+            const dislikeCount = dislikeCountRes || 0;
 
             await supabaseAdmin
                 .from('books')
