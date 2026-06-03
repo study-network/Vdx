@@ -11,12 +11,30 @@ export default function PromotionsPage() {
     const [newBanner, setNewBanner] = useState({ image_url: '', link_url: '', sort_order: 0, is_active: true });
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    // Promo Strip State
+    const [stripImageUrl, setStripImageUrl] = useState('');
+    const [stripLinkUrl, setStripLinkUrl] = useState('');
+    const [stripActive, setStripActive] = useState(true);
+    const [isSavingStrip, setIsSavingStrip] = useState(false);
+
     const fetchBanners = async () => {
         try {
-            const res = await fetch('/api/promotions');
-            const data = await res.json();
+            const [bannersRes, configRes] = await Promise.all([
+                fetch('/api/promotions'),
+                fetch('/api/app-config')
+            ]);
+            
+            const data = await bannersRes.json();
             if (data.success) {
                 setBanners(data.data);
+            }
+
+            const configData = await configRes.json();
+            if (configData.success) {
+                const cfg = configData.data;
+                setStripImageUrl(cfg.promo_strip_image_url || '');
+                setStripLinkUrl(cfg.promo_strip_link_url || '');
+                setStripActive(cfg.promo_strip_active === 'true');
             }
         } catch (error) {
             console.error(error);
@@ -67,6 +85,33 @@ export default function PromotionsPage() {
             }
         } catch (error) {
             console.error(error);
+        }
+    };
+
+    const handleSaveStrip = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsSavingStrip(true);
+        try {
+            const res = await fetch('/api/app-config', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    promo_strip_image_url: stripImageUrl,
+                    promo_strip_link_url: stripLinkUrl,
+                    promo_strip_active: String(stripActive),
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert('Promotional strip saved successfully!');
+            } else {
+                alert('Error saving strip: ' + data.error);
+            }
+        } catch (error) {
+            console.error(error);
+            alert('Failed to save promotional strip.');
+        } finally {
+            setIsSavingStrip(false);
         }
     };
 
@@ -152,6 +197,79 @@ export default function PromotionsPage() {
                             )}
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            {/* Promo Strip Section */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mt-8">
+                <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                    <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <ImageIcon className="w-5 h-5 text-pink-500" /> Promotional Strip Settings
+                    </h2>
+                    <p className="text-slate-500 text-sm mt-1">Configure the thin banner strip displayed below the "Promote your content" section.</p>
+                </div>
+                <div className="p-6">
+                    <form onSubmit={handleSaveStrip} className="space-y-5">
+                        <div className="flex gap-6 flex-col lg:flex-row">
+                            <div className="flex-1 space-y-4">
+                                <div>
+                                    <label className="block text-sm font-semibold text-slate-700 mb-1">Strip Image URL <span className="text-red-500">*</span></label>
+                                    <input
+                                        type="url"
+                                        required
+                                        className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#000AC3]"
+                                        placeholder="https://example.com/strip.png"
+                                        value={stripImageUrl}
+                                        onChange={(e) => setStripImageUrl(e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-semibold text-slate-700 mb-1">Click Link URL (Optional)</label>
+                                    <input
+                                        type="url"
+                                        className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#000AC3]"
+                                        placeholder="https://example.com/target"
+                                        value={stripLinkUrl}
+                                        onChange={(e) => setStripLinkUrl(e.target.value)}
+                                    />
+                                </div>
+                                <div className="flex items-center gap-2 pt-2">
+                                    <input
+                                        type="checkbox"
+                                        id="stripActive"
+                                        className="w-4 h-4 rounded text-[#000AC3] focus:ring-[#000AC3]"
+                                        checked={stripActive}
+                                        onChange={(e) => setStripActive(e.target.checked)}
+                                    />
+                                    <label htmlFor="stripActive" className="text-sm font-semibold text-slate-700">Display Strip on Home Screen</label>
+                                </div>
+                            </div>
+                            
+                            {/* Preview Area */}
+                            <div className="flex-1">
+                                <label className="block text-sm font-semibold text-slate-700 mb-2">Live Preview</label>
+                                <div className="w-full h-24 bg-slate-100 rounded-lg overflow-hidden border border-slate-200 flex items-center justify-center relative">
+                                    {stripImageUrl ? (
+                                        <img src={stripImageUrl} alt="Strip Preview" className="w-full h-full object-cover" />
+                                    ) : (
+                                        <div className="text-slate-400 flex flex-col items-center">
+                                            <ImageIcon className="w-6 h-6 mb-1 opacity-50" />
+                                            <span className="text-xs font-medium">No image provided</span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-slate-100">
+                            <button
+                                type="submit"
+                                disabled={isSavingStrip}
+                                className="px-6 py-2 bg-[#000AC3] text-white font-bold rounded-lg shadow-md hover:bg-blue-800 transition-colors disabled:opacity-50">
+                                {isSavingStrip ? 'Saving...' : 'Save Strip Settings'}
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
 
