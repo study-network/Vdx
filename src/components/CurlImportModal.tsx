@@ -44,7 +44,14 @@ export default function CurlImportModal({ onImport, onClose }: Props) {
                     <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                         <Terminal className="w-5 h-5 text-[#000AC3]" /> Import from cURL
                     </h2>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+                    <button
+                        onClick={onClose}
+                        className="text-slate-400 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-[#000AC3] outline-none rounded"
+                        aria-label="Close modal"
+                        title="Close modal"
+                    >
+                        <X aria-hidden="true" className="w-5 h-5" />
+                    </button>
                 </div>
 
                 <div className="p-6 space-y-4">

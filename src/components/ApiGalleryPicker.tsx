@@ -39,13 +39,23 @@ export default function ApiGalleryPicker({ onSelect, onClose, filterTag }: Props
                     <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                         <Library className="w-5 h-5 text-[#000AC3]" /> Pick from API Gallery
                     </h2>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+                    <button
+                        onClick={onClose}
+                        className="text-slate-400 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-[#000AC3] outline-none rounded"
+                        aria-label="Close modal"
+                        title="Close modal"
+                    >
+                        <X aria-hidden="true" className="w-5 h-5" />
+                    </button>
                 </div>
 
                 <div className="px-5 py-3 border-b border-slate-50 shrink-0 space-y-3">
                     <div className="relative">
-                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input value={search} onChange={e => setSearch(e.target.value)}
+                        <Search aria-hidden="true" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                            id="search-apis"
+                            aria-label="Search APIs"
+                            value={search} onChange={e => setSearch(e.target.value)}
                             placeholder="Search APIs..." className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#000AC3]/20" />
                     </div>
                     <div className="flex gap-1.5 flex-wrap">
