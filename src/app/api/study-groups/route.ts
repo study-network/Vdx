@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
+import { randomInt } from 'crypto';
 
 // Helper to generate a random 6-character alphanumeric uppercase invite code
 function generateInviteCode(): string {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     let code = '';
     for (let i = 0; i < 6; i++) {
-        code += chars.charAt(Math.floor(Math.random() * chars.length));
+        // Securely select a random character to prevent prediction attacks
+        code += chars.charAt(randomInt(0, chars.length));
     }
     return code;
 }
