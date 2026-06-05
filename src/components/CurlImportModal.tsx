@@ -42,9 +42,9 @@ export default function CurlImportModal({ onImport, onClose }: Props) {
             <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-auto">
                 <div className="p-6 border-b border-slate-100 flex items-center justify-between">
                     <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                        <Terminal className="w-5 h-5 text-[#000AC3]" /> Import from cURL
+                        <Terminal aria-hidden="true" className="w-5 h-5 text-[#000AC3]" /> Import from cURL
                     </h2>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} aria-label="Close" className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#000AC3] outline-none transition-colors"><X aria-hidden="true" className="w-5 h-5" /></button>
                 </div>
 
                 <div className="p-6 space-y-4">
