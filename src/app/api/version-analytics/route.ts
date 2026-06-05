@@ -67,35 +67,42 @@ export async function GET() {
 
         const allSessions = sessions || [];
 
-        // Version distribution counts
+        // ⚡ Bolt Optimization: Single-pass iteration to calculate distributions and active users.
+        // Prevents O(N*5) multi-iterations and caches Date parsing.
         const versionMap: Record<string, number> = {};
-        allSessions.forEach((s) => {
+        const platformMap: Record<string, number> = {};
+        let active24h = 0;
+        let active7d = 0;
+        let active30d = 0;
+
+        const now = Date.now();
+        const MS_IN_24H = 24 * 60 * 60 * 1000;
+        const MS_IN_7D = 7 * MS_IN_24H;
+        const MS_IN_30D = 30 * MS_IN_24H;
+
+        for (let i = 0; i < allSessions.length; i++) {
+            const s = allSessions[i];
+
+            // Version distribution
             const v = s.app_version || 'unknown';
             versionMap[v] = (versionMap[v] || 0) + 1;
-        });
+
+            // Platform distribution
+            const p = s.platform || 'unknown';
+            platformMap[p] = (platformMap[p] || 0) + 1;
+
+            // Active users
+            if (s.last_seen) {
+                const diff = now - new Date(s.last_seen).getTime();
+                if (diff < MS_IN_24H) active24h++;
+                if (diff < MS_IN_7D) active7d++;
+                if (diff < MS_IN_30D) active30d++;
+            }
+        }
 
         const versionDistribution = Object.entries(versionMap)
             .map(([version, count]) => ({ version, count }))
             .sort((a, b) => b.count - a.count);
-
-        // Active users (seen in last 24h / 7d / 30d)
-        const now = Date.now();
-        const active24h = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 24 * 60 * 60 * 1000
-        ).length;
-        const active7d = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 7 * 24 * 60 * 60 * 1000
-        ).length;
-        const active30d = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 30 * 24 * 60 * 60 * 1000
-        ).length;
-
-        // Platform distribution
-        const platformMap: Record<string, number> = {};
-        allSessions.forEach((s) => {
-            const p = s.platform || 'unknown';
-            platformMap[p] = (platformMap[p] || 0) + 1;
-        });
 
         return NextResponse.json({
             success: true,
