@@ -1,0 +1,3 @@
+## 2024-06-05 - Avoid multiple array iterations and redundant Date parsing
+**Learning:** In Node.js API routes handling large datasets, chaining array methods like multiple `.filter()`s and `.forEach()`s leads to O(N * M) performance degradation. Additionally, repeatedly executing `new Date(string).getTime()` across multiple iterations is CPU-intensive.
+**Action:** Replace multiple array iterations with a single-pass `for` loop that accumulates required counts and handles distributions simultaneously, and extract redundant parsing operations (like date parsing) into variables processed once per element.
