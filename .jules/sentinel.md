@@ -6,3 +6,7 @@
 **Vulnerability:** API key validation across various endpoints (`isApiKeyValid`, `pw-batches`, `sw-proxy`) was using standard string equality (`===` or `!==`). This is susceptible to timing attacks, where an attacker can deduce the API key character-by-character based on the time the comparison takes to return false.
 **Learning:** Standard string equality operators short-circuit on the first mismatched character. This small timing difference can be measured over a network to exploit secrets.
 **Prevention:** Always use a constant-time comparison algorithm, such as `crypto.timingSafeEqual` in Node.js, when comparing secrets like API keys or tokens. A reusable `secureCompare` function was added to `src/lib/api-auth.ts` to enforce this.
+## 2024-11-20 - Insecure Randomness in Study Group Invites
+**Vulnerability:** Used Math.random() for generating invite codes in study-groups and admin/study-groups routes.
+**Learning:** Math.random() is not cryptographically secure and can be predictable, potentially allowing an attacker to guess valid study group invite codes.
+**Prevention:** Always use cryptographically secure random number generators like Node's crypto.randomInt() or crypto.randomBytes() when generating secret tokens, codes, or keys.
