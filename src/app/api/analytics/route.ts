@@ -17,15 +17,14 @@ export async function GET(request: Request) {
             const [
                 { count: batchCount },
                 { count: enrollmentCount },
-                { data: uniqueUsers },
                 { data: enrollments },
                 { data: recentEnrollments },
                 { data: batches }
             ] = await Promise.all([
                 supabaseAdmin.from('batches').select('*', { count: 'exact', head: true }).eq('appId', appId),
                 supabaseAdmin.from('enrollments').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('userId').eq('appId', appId),
                 supabaseAdmin.from('enrollments').select(`
+                    userId,
                     batchId,
                     batch:batches (title, status)
                 `).eq('appId', appId),
@@ -37,11 +36,17 @@ export async function GET(request: Request) {
                 supabaseAdmin.from('batches').select('id').eq('appId', appId)
             ]);
 
-            const uniqueUserCount = new Set((uniqueUsers || []).map((u: { userId: string }) => u.userId)).size;
-
+            // Single pass loop to compute unique users and batch enrollments without redundant arrays
+            const uniqueUsers = new Set<string>();
             const batchEnrollmentMap: Record<string, { title: string; status: string; count: number }> = {};
-            (enrollments || []).forEach((eObj: unknown) => {
-                const e = eObj as { batchId: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
+
+            const enrollmentsList = (enrollments || []) as Array<{ userId: string; batchId: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] }>;
+            for (let i = 0; i < enrollmentsList.length; i++) {
+                const e = enrollmentsList[i];
+                if (e.userId) {
+                    uniqueUsers.add(e.userId);
+                }
+
                 const bId = e.batchId;
                 if (!batchEnrollmentMap[bId]) {
                     batchEnrollmentMap[bId] = {
@@ -51,7 +56,8 @@ export async function GET(request: Request) {
                     };
                 }
                 batchEnrollmentMap[bId].count++;
-            });
+            }
+            const uniqueUserCount = uniqueUsers.size;
 
             const topBatches = Object.entries(batchEnrollmentMap)
                 .map(([id, data]) => ({ id, ...data }))
