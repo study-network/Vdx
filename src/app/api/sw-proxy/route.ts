@@ -40,8 +40,9 @@ export async function GET(request: Request) {
     const apiKey = request.headers.get('x-api-key') || searchParams.get('key') || '';
 
     // Auth check
+    // Fail-closed: reject if API key is not configured, or if the provided key doesn't match
     const expectedKey = process.env.API_SECRET_KEY || '';
-    if (expectedKey && !secureCompare(apiKey, expectedKey)) {
+    if (!expectedKey || !secureCompare(apiKey, expectedKey)) {
         return new Response('Unauthorized', { status: 401 });
     }
 
