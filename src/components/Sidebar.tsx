@@ -105,7 +105,7 @@ export default function Sidebar() {
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                       }`}
                   >
-                    <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <Icon aria-hidden="true" className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                     <span className="truncate">{item.name}</span>
                   </Link>
                 );
