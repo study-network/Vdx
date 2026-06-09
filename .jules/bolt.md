@@ -1,0 +1,3 @@
+## 2024-05-24 - Database Query Combination & Loop Optimization
+**Learning:** Performing multiple parallel `select` queries on the same table (e.g., `enrollments`) to fetch different subsets of data for aggregations (like one query for `userId` to count unique users, and another for `batchId` mapping) causes redundant database connections, redundant DB load, and redundant array allocations in Node.js.
+**Action:** Always combine such queries into a single query fetching all required fields (e.g., `userId` and `batchId`). Then use a single-pass `for` loop (avoiding chaining array functions like `.map` or `.forEach`) to populate variables simultaneously, reducing memory allocations overhead and redundant iteration time.
