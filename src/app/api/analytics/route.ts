@@ -14,18 +14,18 @@ export async function GET(request: Request) {
             }
 
             // Run independent queries in parallel to reduce latency
+            // Combined multiple 'enrollments' select queries into a single query to reduce DB load
             const [
                 { count: batchCount },
                 { count: enrollmentCount },
-                { data: uniqueUsers },
                 { data: enrollments },
                 { data: recentEnrollments },
                 { data: batches }
             ] = await Promise.all([
                 supabaseAdmin.from('batches').select('*', { count: 'exact', head: true }).eq('appId', appId),
                 supabaseAdmin.from('enrollments').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('userId').eq('appId', appId),
                 supabaseAdmin.from('enrollments').select(`
+                    userId,
                     batchId,
                     batch:batches (title, status)
                 `).eq('appId', appId),
@@ -37,21 +37,34 @@ export async function GET(request: Request) {
                 supabaseAdmin.from('batches').select('id').eq('appId', appId)
             ]);
 
-            const uniqueUserCount = new Set((uniqueUsers || []).map((u: { userId: string }) => u.userId)).size;
-
+            const uniqueUsers = new Set<string>();
             const batchEnrollmentMap: Record<string, { title: string; status: string; count: number }> = {};
-            (enrollments || []).forEach((eObj: unknown) => {
-                const e = eObj as { batchId: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
-                const bId = e.batchId;
-                if (!batchEnrollmentMap[bId]) {
-                    batchEnrollmentMap[bId] = {
-                        title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
-                        status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
-                        count: 0,
-                    };
+
+            // Single-pass optimization for extracting unique users and mapping batch enrollments
+            const enrollmentsList = enrollments || [];
+            const enrollmentsLen = enrollmentsList.length;
+
+            for (let i = 0; i < enrollmentsLen; i++) {
+                const e = enrollmentsList[i] as { userId?: string, batchId?: string, batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
+
+                if (e.userId) {
+                    uniqueUsers.add(e.userId);
                 }
-                batchEnrollmentMap[bId].count++;
-            });
+
+                const bId = e.batchId;
+                if (bId) {
+                    if (!batchEnrollmentMap[bId]) {
+                        const batchData = Array.isArray(e.batch) ? e.batch[0] : e.batch;
+                        batchEnrollmentMap[bId] = {
+                            title: batchData?.title || 'Unknown',
+                            status: batchData?.status || 'DRAFT',
+                            count: 0,
+                        };
+                    }
+                    batchEnrollmentMap[bId].count++;
+                }
+            }
+            const uniqueUserCount = uniqueUsers.size;
 
             const topBatches = Object.entries(batchEnrollmentMap)
                 .map(([id, data]) => ({ id, ...data }))
