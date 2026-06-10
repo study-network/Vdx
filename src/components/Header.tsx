@@ -3,8 +3,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, Search, LogOut, Loader2, X, ArrowRight, Command } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import FluidGlass from './FluidGlass';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -134,23 +134,31 @@ export default function Header() {
 
   return (
     <>
-      {/* Liquid Glass Header */}
-      <header className="liquid-glass-header h-16 flex items-center justify-between px-6 sticky top-0 z-30">
-        {/* Noise texture overlay */}
-        <div className="liquid-glass-noise" aria-hidden="true" />
-
-        {/* Logo */}
-        <div className="flex items-center gap-3 flex-shrink-0 z-10">
-          <Image
-            src="https://res.cloudinary.com/dpt91jg72/image/upload/q_auto/f_auto/v1780755718/V_u7jh9x.png"
-            alt="VidyaX Logo"
-            width={120}
-            height={40}
-            className="h-9 w-auto object-contain select-none"
-            priority
-            unoptimized
-          />
+    <>
+      <header className="h-16 flex items-center justify-between px-6 sticky top-0 z-30 relative overflow-hidden">
+        
+        {/* Fluid Glass Background */}
+        <div className="absolute inset-0 z-0 pointer-events-none" style={{ background: '#f8fafc' }}>
+            <FluidGlass 
+              mode="bar" 
+              barProps={{
+                scale: 0.2,
+                ior: 1,
+                thickness: 1,
+                chromaticAberration: 0.02,
+                anisotropy: 0,
+                color: '#e2e8f0', // Slight gray tint to match slate-50/100
+                attenuationColor: '#f8fafc',
+                attenuationDistance: 0.1
+              }}
+            />
         </div>
+
+        {/* Content Container (to stay above the 3D canvas) */}
+        <div className="absolute inset-0 flex items-center justify-between px-6 z-10">
+          
+          {/* Spacer for Logo (logo is in sidebar) */}
+          <div className="flex-shrink-0 w-8" />
 
         {/* Search Bar */}
         <div ref={searchRef} className="flex-1 max-w-2xl mx-8 relative z-10">
@@ -230,142 +238,92 @@ export default function Header() {
           )}
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2 z-10">
-          {/* Notification Bell */}
-          <button
-            id="header-notifications-btn"
-            aria-label={`Notifications (${notifCount} unread)`}
-            className="liquid-icon-btn relative p-2.5 rounded-xl transition-all duration-200"
-          >
-            <Bell className="w-4.5 h-4.5 text-white/80" aria-hidden="true" />
-            {notifCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-400 rounded-full shadow-lg shadow-red-500/50 animate-pulse border border-white/30" />
-            )}
-          </button>
+          {/* Actions */}
+          <div className="flex items-center gap-2 z-10">
+            {/* Notification Bell */}
+            <button
+              id="header-notifications-btn"
+              aria-label={`Notifications (${notifCount} unread)`}
+              className="relative p-2.5 rounded-xl transition-all duration-200 bg-slate-100/50 hover:bg-slate-200/50 text-slate-600"
+            >
+              <Bell className="w-4.5 h-4.5" aria-hidden="true" />
+              {notifCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full shadow-lg shadow-red-500/50 animate-pulse border border-white" />
+              )}
+            </button>
 
-          {/* Divider */}
-          <div className="w-px h-6 bg-white/20 mx-1" />
+            {/* Divider */}
+            <div className="w-px h-6 bg-slate-200 mx-1" />
 
-          {/* Logout */}
-          <button
-            id="header-logout-btn"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            aria-label="Logout"
-            title="Logout"
-            className="liquid-icon-btn flex items-center gap-2 px-3 py-2 rounded-xl transition-all duration-200 text-white/70 hover:text-red-300"
-          >
-            {loggingOut
-              ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              : <LogOut className="w-4 h-4" aria-hidden="true" />
-            }
-            <span className="text-xs font-medium hidden sm:block">Logout</span>
-          </button>
+            {/* Logout */}
+            <button
+              id="header-logout-btn"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              aria-label="Logout"
+              title="Logout"
+              className="flex items-center gap-2 px-3 py-2 rounded-xl transition-all duration-200 bg-slate-100/50 hover:bg-red-50 text-slate-600 hover:text-red-500"
+            >
+              {loggingOut
+                ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                : <LogOut className="w-4 h-4" aria-hidden="true" />
+              }
+              <span className="text-xs font-medium hidden sm:block">Logout</span>
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Styles */}
       <style jsx global>{`
-        /* =============================================
-           LIQUID GLASS HEADER — Pure CSS Implementation
-           ============================================= */
-
-        .liquid-glass-header {
-          position: sticky;
-          background: linear-gradient(
-            135deg,
-            rgba(0, 10, 195, 0.18) 0%,
-            rgba(14, 36, 200, 0.14) 30%,
-            rgba(80, 0, 200, 0.10) 60%,
-            rgba(0, 10, 195, 0.16) 100%
-          );
-          backdrop-filter: blur(24px) saturate(200%) brightness(1.1);
-          -webkit-backdrop-filter: blur(24px) saturate(200%) brightness(1.1);
-          border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-          box-shadow:
-            0 1px 0 rgba(255, 255, 255, 0.12) inset,
-            0 -1px 0 rgba(0, 10, 195, 0.1) inset,
-            0 8px 32px rgba(0, 10, 195, 0.12),
-            0 2px 8px rgba(0, 0, 0, 0.08);
-        }
-
-        /* Noise texture for realistic glass */
-        .liquid-glass-noise {
-          position: absolute;
-          inset: 0;
-          background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
-          background-repeat: repeat;
-          background-size: 128px 128px;
-          opacity: 0.5;
-          pointer-events: none;
-          border-radius: inherit;
-        }
-
-        /* Shimmer highlight sweep */
-        .liquid-glass-header::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(
-            105deg,
-            transparent 30%,
-            rgba(255, 255, 255, 0.06) 50%,
-            transparent 70%
-          );
-          background-size: 200% 100%;
-          animation: shimmer-sweep 8s ease-in-out infinite;
-          pointer-events: none;
-        }
-
-        /* Top edge specular highlight */
-        .liquid-glass-header::after {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 1px;
-          background: linear-gradient(
-            90deg,
-            transparent 0%,
-            rgba(255, 255, 255, 0.4) 20%,
-            rgba(255, 255, 255, 0.6) 50%,
-            rgba(255, 255, 255, 0.4) 80%,
-            transparent 100%
-          );
-        }
-
-        @keyframes shimmer-sweep {
-          0%, 100% { background-position: -200% 0; }
-          50% { background-position: 200% 0; }
-        }
-
-        /* Search Bar Glass */
+        /* Search Bar styling for the new light header */
         .liquid-search-bar {
-          background: rgba(255, 255, 255, 0.08);
-          border: 1px solid rgba(255, 255, 255, 0.15);
+          background: rgba(255, 255, 255, 0.6);
+          border: 1px solid rgba(0, 0, 0, 0.05);
           box-shadow:
-            0 1px 0 rgba(255, 255, 255, 0.1) inset,
-            0 2px 8px rgba(0, 0, 0, 0.1);
+            0 1px 0 rgba(255, 255, 255, 0.5) inset,
+            0 2px 8px rgba(0, 0, 0, 0.02);
           transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .liquid-search-bar:hover {
-          background: rgba(255, 255, 255, 0.12);
-          border-color: rgba(255, 255, 255, 0.25);
+          background: rgba(255, 255, 255, 0.8);
+          border-color: rgba(0, 0, 0, 0.1);
           box-shadow:
-            0 1px 0 rgba(255, 255, 255, 0.15) inset,
-            0 4px 16px rgba(0, 10, 195, 0.15);
+            0 1px 0 rgba(255, 255, 255, 0.8) inset,
+            0 4px 16px rgba(0, 10, 195, 0.05);
         }
 
         .liquid-search-active {
-          background: rgba(255, 255, 255, 0.14) !important;
-          border-color: rgba(255, 255, 255, 0.35) !important;
+          background: rgba(255, 255, 255, 0.9) !important;
+          border-color: rgba(0, 10, 195, 0.2) !important;
           box-shadow:
-            0 1px 0 rgba(255, 255, 255, 0.2) inset,
-            0 0 0 3px rgba(255, 255, 255, 0.08),
-            0 8px 32px rgba(0, 10, 195, 0.2) !important;
+            0 1px 0 rgba(255, 255, 255, 1) inset,
+            0 0 0 3px rgba(0, 10, 195, 0.1),
+            0 8px 32px rgba(0, 10, 195, 0.08) !important;
+        }
+
+        /* Adjust input colors for light header */
+        .liquid-search-bar input {
+          color: #1e293b;
+        }
+        .liquid-search-bar input::placeholder {
+          color: #94a3b8;
+        }
+        .liquid-search-bar .text-white\\/60 {
+          color: #64748b;
+        }
+        .liquid-search-bar:hover .group-hover\\:text-white\\/80 {
+          color: #334155;
+        }
+        .liquid-search-bar .text-white\\/40 {
+          color: #94a3b8;
+        }
+        .liquid-search-bar .bg-white\\/10 {
+          background-color: rgba(0,0,0,0.05);
+        }
+        .liquid-search-bar .border-white\\/10 {
+          border-color: rgba(0,0,0,0.1);
         }
 
         /* Dropdown Glass */
@@ -408,33 +366,6 @@ export default function Header() {
           background: rgba(255, 255, 255, 0.12);
         }
 
-        /* Icon Buttons Glass */
-        .liquid-icon-btn {
-          background: rgba(255, 255, 255, 0.07);
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
-          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .liquid-icon-btn:hover {
-          background: rgba(255, 255, 255, 0.15);
-          border-color: rgba(255, 255, 255, 0.22);
-          transform: translateY(-1px);
-          box-shadow:
-            0 1px 0 rgba(255, 255, 255, 0.15) inset,
-            0 4px 12px rgba(0, 0, 0, 0.15);
-        }
-
-        .liquid-icon-btn:active {
-          transform: translateY(0);
-          box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
-        }
-
-        .liquid-icon-btn:disabled {
-          opacity: 0.5;
-          cursor: not-allowed;
-          transform: none;
-        }
       `}</style>
     </>
   );

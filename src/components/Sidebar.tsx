@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
@@ -75,12 +76,15 @@ export default function Sidebar() {
     <aside className="w-64 bg-white border-r border-slate-200 h-screen fixed left-0 top-0 flex flex-col z-20">
       {/* Logo */}
       <div className="h-16 flex items-center px-6 border-b border-slate-100">
-        <div className="w-8 h-8 rounded-lg bg-[#000AC3] flex items-center justify-center mr-2.5">
-          <span className="text-white font-black text-sm">V</span>
-        </div>
-        <h1 className="text-xl font-black text-slate-900 tracking-tight">
-          Vidya<span className="text-[#000AC3]">X</span>
-        </h1>
+        <Image
+          src="https://res.cloudinary.com/dpt91jg72/image/upload/q_auto/f_auto/v1780755718/V_u7jh9x.png"
+          alt="VidyaX Logo"
+          width={120}
+          height={40}
+          className="h-8 w-auto object-contain select-none"
+          priority
+          unoptimized
+        />
         <span className="ml-auto text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">ADMIN</span>
       </div>
 
