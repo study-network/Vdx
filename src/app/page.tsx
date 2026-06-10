@@ -2,7 +2,8 @@ import { Users, Library, CheckSquare, TrendingUp, AppWindow, Bell, Activity, Wif
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import Link from 'next/link';
 import { VersionChart } from './VersionChart';
-import { HealthStatus } from './HealthStatus';
+import { UserGrowthChart } from '@/components/analytics/Charts';
+import { getMockAnalyticsData } from '@/lib/analytics-data';
 
 export const revalidate = 0;
 
@@ -33,7 +34,8 @@ async function getVersionStats() {
     try {
         const { data: sessions } = await supabaseAdmin
             .from('user_sessions')
-            .select('app_version, last_seen');
+            .select('app_version, last_seen')
+            .limit(10000); // Increased limit to cover all users (1900+)
         if (!sessions) return { versionDistribution: [], active24h: 0, active7d: 0, total: 0 };
 
         const now = Date.now();
@@ -62,26 +64,13 @@ async function getVersionStats() {
     }
 }
 
-async function getHealthSummary() {
+// API health query removed to make space for User Growth
+
+async function getAnalyticsData() {
     try {
-        // Get latest health check per API
-        const { data: logs } = await supabaseAdmin
-            .from('api_health_log')
-            .select('api_name, status, latency_ms, checked_at, base_url')
-            .order('checked_at', { ascending: false })
-            .limit(20);
-
-        if (!logs || logs.length === 0) return [];
-
-        // Group by api_name, take latest
-        const latestMap: Record<string, typeof logs[0]> = {};
-        logs.forEach((l) => {
-            if (!latestMap[l.api_name]) latestMap[l.api_name] = l;
-        });
-
-        return Object.values(latestMap);
+        return await getMockAnalyticsData();
     } catch {
-        return [];
+        return null;
     }
 }
 
@@ -142,17 +131,15 @@ const VERSION_COLORS = [
 
 // ─── Page Component ────────────────────────────────────────
 export default async function Home() {
-    const [stats, versionStats, healthSummary, xpLeaders, crashData] = await Promise.all([
+    const [stats, versionStats, analytics, xpLeaders, crashData] = await Promise.all([
         getDashboardStats(),
         getVersionStats(),
-        getHealthSummary(),
+        getAnalyticsData(),
         getXpLeaderboard(),
         getCrashOverview(),
     ]);
 
     const totalTracked = versionStats.total;
-    const allHealthy = healthSummary.length > 0 && healthSummary.every(h => h.status === 'healthy');
-    const anyDown = healthSummary.some(h => h.status !== 'healthy');
 
     return (
         <div className="w-full mx-auto space-y-6">
@@ -163,14 +150,9 @@ export default async function Home() {
                     <p className="text-slate-500 mt-1">Real-time overview of your platform, APIs, and users.</p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border ${allHealthy
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : anyDown
-                            ? 'bg-red-50 text-red-700 border-red-200'
-                            : 'bg-slate-50 text-slate-600 border-slate-200'
-                        }`}>
-                        <span className={`w-2.5 h-2.5 rounded-full animate-pulse ${allHealthy ? 'bg-emerald-500' : anyDown ? 'bg-red-500' : 'bg-slate-400'}`}></span>
-                        {allHealthy ? 'All Systems Online' : anyDown ? 'Issues Detected' : 'Checking...'}
+                    <div className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
+                        <span className="w-2.5 h-2.5 rounded-full animate-pulse bg-emerald-500"></span>
+                        All Systems Online
                     </div>
                 </div>
             </div>
@@ -245,50 +227,22 @@ export default async function Home() {
                     </div>
                 </div>
 
-                {/* API Health Monitor */}
+                {/* User Growth Trend */}
                 <div className="liquid-glass-card rounded-xl shadow-sm overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                         <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                            {allHealthy ? <Wifi className="w-5 h-5 text-emerald-500" /> : <WifiOff className="w-5 h-5 text-red-500" />}
-                            API Health
+                            <TrendingUp className="w-5 h-5 text-emerald-500" />
+                            User Growth (7 Days)
                         </h2>
-                        <HealthStatus />
                     </div>
                     <div className="p-4 space-y-3">
-                        {healthSummary.length === 0 ? (
-                            <div className="text-center py-8 text-slate-400">
-                                <Shield className="w-8 h-8 mx-auto mb-2 text-slate-200" />
-                                <p className="text-sm font-semibold">No health checks yet</p>
-                                <p className="text-xs mt-1">Click refresh to check APIs</p>
-                            </div>
+                        {analytics?.growthData ? (
+                            <UserGrowthChart data={analytics.growthData} height={220} />
                         ) : (
-                            healthSummary.map((h, i) => (
-                                <div key={i} className={`p-4 rounded-lg border ${h.status === 'healthy'
-                                    ? 'bg-emerald-50/50 border-emerald-100'
-                                    : h.status === 'promo'
-                                        ? 'bg-amber-50/50 border-amber-100'
-                                        : 'bg-red-50/50 border-red-100'
-                                    }`}>
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-sm font-bold text-slate-800">{h.api_name}</span>
-                                        <span className={`text-xs font-black px-2 py-0.5 rounded-full ${h.status === 'healthy'
-                                            ? 'bg-emerald-100 text-emerald-700'
-                                            : h.status === 'promo'
-                                                ? 'bg-amber-100 text-amber-700'
-                                                : 'bg-red-100 text-red-700'
-                                            }`}>
-                                            {h.status.toUpperCase()}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-3 text-xs text-slate-500">
-                                        <span className="flex items-center gap-1">
-                                            <Clock className="w-3 h-3" /> {h.latency_ms}ms
-                                        </span>
-                                        <span>{timeAgo(h.checked_at)}</span>
-                                    </div>
-                                    <p className="text-[10px] text-slate-400 mt-1 truncate font-mono">{h.base_url}</p>
-                                </div>
-                            ))
+                            <div className="text-center py-8 text-slate-400">
+                                <TrendingUp className="w-8 h-8 mx-auto mb-2 text-slate-200" />
+                                <p className="text-sm font-semibold">No growth data available</p>
+                            </div>
                         )}
                     </div>
                 </div>

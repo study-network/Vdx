@@ -4,7 +4,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, Search, LogOut, Loader2, X, ArrowRight, Command } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
-import FluidGlass from './FluidGlass';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -135,21 +134,6 @@ export default function Header() {
   return (
     <>
       <header className="liquid-glass-card h-16 flex items-center justify-between px-6 sticky top-0 z-30 relative border-b-0 rounded-none">
-        
-        {/* Fluid Glass Background */}
-        <div className="absolute inset-0 z-0 pointer-events-none">
-            <FluidGlass 
-              mode="lens" 
-              lensProps={{
-                scale: 0.15,
-                ior: 1.15,
-                thickness: 5,
-                anisotropy: 0.05,
-                chromaticAberration: 0.1,
-              }}
-            />
-        </div>
-
         {/* Content Container (to stay above the 3D canvas) */}
         <div className="absolute inset-0 flex items-center justify-between px-6 z-10">
           
