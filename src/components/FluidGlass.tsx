@@ -1,12 +1,11 @@
 /* eslint-disable react/no-unknown-property */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three';
 import { useRef, useState, useEffect, memo } from 'react';
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import {
   useFBO,
   useGLTF,
-  useScroll,
-  Image as DreiImage,
   Scroll,
   Preload,
   ScrollControls,
@@ -182,7 +181,13 @@ function NavItems({ items }: any) {
 
   const handleNavigate = (link: string) => {
     if (!link) return;
-    link.startsWith('#') ? (window.location.hash = link) : (window.location.href = link);
+    if (link.startsWith('#')) {
+      // eslint-disable-next-line react-hooks/immutability
+      window.location.hash = link;
+    } else {
+      // eslint-disable-next-line react-hooks/immutability
+      window.location.href = link;
+    }
   };
 
   return (
@@ -194,12 +199,10 @@ function NavItems({ items }: any) {
           color="white"
           anchorX="center"
           anchorY="middle"
-          depthWrite={false}
           outlineWidth={0}
           outlineBlur="20%"
           outlineColor="#000"
           outlineOpacity={0.5}
-          depthTest={false}
           renderOrder={10}
           onClick={e => {
             e.stopPropagation();
