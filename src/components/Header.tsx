@@ -134,7 +134,6 @@ export default function Header() {
 
   return (
     <>
-    <>
       <header className="h-16 flex items-center justify-between px-6 sticky top-0 z-30 relative overflow-hidden">
         
         {/* Fluid Glass Background */}
