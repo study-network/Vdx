@@ -42,9 +42,9 @@ export default function CurlImportModal({ onImport, onClose }: Props) {
             <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl max-h-[90vh] overflow-auto">
                 <div className="p-6 border-b border-slate-100 flex items-center justify-between">
                     <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                        <Terminal className="w-5 h-5 text-[#000AC3]" /> Import from cURL
+                        <Terminal aria-hidden="true" className="w-5 h-5 text-[#000AC3]" /> Import from cURL
                     </h2>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} aria-label="Close" title="Close" className="text-slate-400 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-[#000AC3] outline-none rounded-md"><X aria-hidden="true" className="w-5 h-5" /></button>
                 </div>
 
                 <div className="p-6 space-y-4">
@@ -59,15 +59,15 @@ export default function CurlImportModal({ onImport, onClose }: Props) {
 
                     {!parsed && (
                         <button onClick={handleParse} disabled={!raw.trim()}
-                            className="flex items-center gap-2 px-6 py-2.5 bg-[#000AC3] text-white rounded-lg font-bold hover:bg-blue-800 disabled:opacity-50">
-                            <Zap className="w-4 h-4" /> Analyze cURL
+                            className="flex items-center gap-2 px-6 py-2.5 bg-[#000AC3] text-white rounded-lg font-bold hover:bg-blue-800 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#000AC3] outline-none">
+                            <Zap aria-hidden="true" className="w-4 h-4" /> Analyze cURL
                         </button>
                     )}
 
                     {parsed && (
                         <div className="space-y-3">
                             <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex items-center gap-2">
-                                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                                <CheckCircle2 aria-hidden="true" className="w-5 h-5 text-emerald-600" />
                                 <span className="text-sm font-bold text-emerald-700">Parsed successfully!</span>
                             </div>
 
@@ -114,11 +114,11 @@ export default function CurlImportModal({ onImport, onClose }: Props) {
 
                             <div className="flex gap-3 pt-2">
                                 <button onClick={handleImport}
-                                    className="flex-1 px-6 py-2.5 bg-[#000AC3] text-white rounded-lg font-bold hover:bg-blue-800">
+                                    className="flex-1 px-6 py-2.5 bg-[#000AC3] text-white rounded-lg font-bold hover:bg-blue-800 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#000AC3] outline-none">
                                     Save to Gallery
                                 </button>
                                 <button onClick={() => { setParsed(null); setRaw(''); }}
-                                    className="px-4 py-2.5 text-slate-500 font-semibold">Clear</button>
+                                    className="px-4 py-2.5 text-slate-500 font-semibold focus-visible:ring-2 focus-visible:ring-[#000AC3] outline-none rounded-md">Clear</button>
                             </div>
                         </div>
                     )}
