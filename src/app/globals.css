@@ -5,8 +5,26 @@
 }
 
 body {
-  background-color: #f8fafc;
-  /* slate-50 */
-  color: #1e293b;
-  /* slate-800 */
+  background-color: #f0f4ff; /* slightly blue-tinted slate for liquid glass look */
+  color: #1e293b; /* slate-800 */
+}
+
+/* Smooth scroll */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Custom scrollbar for sidebar */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 4px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(0, 10, 195, 0.2);
+  border-radius: 2px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 10, 195, 0.4);
 }
