@@ -1,3 +1,5 @@
+export const maxDuration = 15;
+
 import { NextResponse } from 'next/server';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { autoDecrypt } from '@/lib/decrypt';
@@ -30,16 +32,33 @@ export async function GET(request: Request) {
         }
 
         const url = `${UPSTREAM}?BatchId=${encodeURIComponent(batchId)}&SubjectId=${encodeURIComponent(subjectId)}&ContentId=${encodeURIComponent(contentId)}`;
-        const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
 
-        if (!res.ok) {
-            return NextResponse.json({ success: false, error: `Upstream returned ${res.status}` }, { status: 502 });
+        try {
+            const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+
+            if (!res.ok) {
+                return NextResponse.json(
+                    { success: false, error: `Upstream returned ${res.status}` },
+                    { status: 502 }
+                );
+            }
+
+            let data = await res.json();
+            // Auto-decrypt if upstream returns encrypted data
+            data = await autoDecrypt(data);
+
+            return NextResponse.json(data, {
+                headers: {
+                    // Attachment URLs are relatively stable — cache for 5 minutes
+                    'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+                },
+            });
+        } catch (fetchError: any) {
+            console.error('[attachments] Fetch error:', fetchError.message, 'url:', url);
+            return NextResponse.json(
+                { success: false, error: `Upstream request failed: ${fetchError.message}` },
+                { status: 502 }
+            );
         }
-
-        let data = await res.json();
-        // Auto-decrypt if upstream returns encrypted data
-        data = await autoDecrypt(data);
-
-        return NextResponse.json(data);
     });
 }

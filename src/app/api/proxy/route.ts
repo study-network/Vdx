@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const fetchCache = 'force-no-store';
+export const maxDuration = 30;
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
@@ -8,6 +9,7 @@ import { decryptData } from '@/lib/decrypt';
 import { getUpstreamBaseUrl } from '@/lib/upstream';
 import { createHash } from 'crypto';
 import { decryptSelectionWayPayload } from '@/lib/selection-way-crypto';
+import { getCachedAppConfig, setCachedAppConfig } from '@/lib/video-url-cache';
 
 // Apps that use the course.nexttoppers.com / test.nexttoppers.com API platform
 // Both Next Toppers and Mission Jeet share this same upstream API structure
@@ -16,7 +18,7 @@ const NEXTTOPPERS_PLATFORM_APPS = new Set([
     '50673b36-e9ed-405c-aee0-0bcf6b2970af', // Mission Jeet
 ]);
 
-// Temporary hardcoded configs to bypass Supabase egress limits for essential video playback
+// Hardcoded configs for essential video playback (Next Toppers + Mission Jeet)
 const FALLBACK_APP_CONFIGS: Record<string, any> = {
     'e8716e0c-290b-4865-b702-80e6e990c24b': {
     "routes": [
@@ -26,13 +28,13 @@ const FALLBACK_APP_CONFIGS: Record<string, any> = {
             "method": "GET",
             "headers": {
                 "app_id": "1770981347",
-                "origin": "https://nexttoppers.com",
-                "referer": "https://nexttoppers.com/",
-                "user_id": "2097098",
+                "origin": "https://deltastudy.site",
+                "referer": "https://deltastudy.site/",
+                "user_id": "682065",
                 "version": "1",
                 "platform": "3",
                 "content-type": "application/json",
-                "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoyMDk3MDk4LCJhcHBfaWQiOiIxNzcwOTgxMzQ3IiwiZGV2aWNlX2lkIjoiOWZhOGI0NDItYjc1Ny00ZGJjLWIxZmEtOTE0ZTY2ZDZlMjQ0IiwicGxhdGZvcm0iOiIzIiwidXNlcl90eXBlIjoxLCJpYXQiOjE3Nzc4NzQ0ODUsImV4cCI6MTc4MDQ2NjQ4NX0.GH_StRompCUz_0W8JShxGN5jVYasYHvwqCNcbDBoBas"
+                "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoyNjU4NDc0LCJhcHBfaWQiOiIxNzcwOTgxMzQ3IiwiZGV2aWNlX2lkIjoiYTdjN2JhNzYtNDBjMi00MDFiLTgxN2UtZDUxOWQxZjk3MjdiIiwicGxhdGZvcm0iOiIzIiwidXNlcl90eXBlIjoxLCJpYXQiOjE3NzkxOTM2NDUsImV4cCI6MTc4MTc4NTY0NX0.a4pbndxMe4OugijeqsJwTaF_d3vSYtA0YeNoOz8BBbc"
             }
         }
     ]
@@ -52,7 +54,7 @@ const FALLBACK_APP_CONFIGS: Record<string, any> = {
                 "platform": "3",
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
                 "content-type": "application/json",
-                "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjozMjQ1MDMzLCJhcHBfaWQiOiIxNzcyMTAwNjAwIiwiZGV2aWNlX2lkIjoiMTQ0N2Y0MjYtZjg4Yy00NTNkLTk0NTgtOWM2Y2ZkM2VhMDY4IiwicGxhdGZvcm0iOiIzIiwidXNlcl90eXBlIjoxLCJpYXQiOjE3Nzg4NTc2ODIsImV4cCI6MTc4MTQ0OTY4Mn0.XrQ2a-xFIP5GFy2mloA0H6lMc5v5ahuSwqdHLn7cHOo"
+                "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjozMjQ1MDMzLCJhcHBfaWQiOiIxNzcyMTAwNjAwIiwiZGV2aWNlX2lkIjoiMmRlNzg3M2YtZGE1Yy00NzVkLThhMTktNGM4NmE3MGIwNDljIiwicGxhdGZvcm0iOiIzIiwidXNlcl90eXBlIjoxLCJpYXQiOjE3NzkzNjI0OTIsImV4cCI6MTc4MTk1NDQ5Mn0.uj_goOROjWL81WKJOmrKTBTL5cONbi5PfIgxMhXCpbU"
             }
         }
     ]
@@ -295,17 +297,24 @@ export async function GET(request: Request) {
         }
 
 
-        const { data: app, error: appError } = await supabaseAdmin
-            .from('apps')
-            .select('apiConfig')
-            .eq('id', appId)
-            .maybeSingle();
+        // Use in-memory cache for app apiConfig to avoid Supabase query on every call
+        let apiConfig = getCachedAppConfig(appId);
+        if (!apiConfig) {
+            const { data: app, error: appError } = await supabaseAdmin
+                .from('apps')
+                .select('apiConfig')
+                .eq('id', appId)
+                .abortSignal(AbortSignal.timeout(5000))
+                .maybeSingle();
 
-        if (appError || !app?.apiConfig) {
-            return NextResponse.json({ success: false, error: 'App not found or no API config' }, { status: 404 });
+            if (appError || !app?.apiConfig) {
+                return NextResponse.json({ success: false, error: 'App not found or no API config' }, { status: 404 });
+            }
+            apiConfig = app.apiConfig;
+            setCachedAppConfig(appId, apiConfig);
         }
 
-        const routes = app.apiConfig.routes;
+        const routes = apiConfig.routes;
         if (!routes || !Array.isArray(routes)) {
             return NextResponse.json({ success: false, error: 'No routes configured' }, { status: 404 });
         }
@@ -374,7 +383,7 @@ export async function GET(request: Request) {
         let fetchOptions: RequestInit = {
             method: route.method || 'GET',
             headers: normalizedHeaders,
-            signal: AbortSignal.timeout(30000),
+            signal: AbortSignal.timeout(15000),
         };
 
         if (route.method === 'POST') {
@@ -541,27 +550,40 @@ export async function GET(request: Request) {
                         // Complex case: NT 3-level nesting (Subject > Chapter > Topic > Lecture)
                         // Sub-folders are topic names (e.g. "Demand", "Consumer Equilibrium")
                         // Aggregate files from ALL topic sub-folders
-                        const allItems: any[] = [];
-                        for (const folder of topFolders) {
-                            const folderItems = await fetchFolderContents(folder.entity_id);
-                            const subFolders = folderItems.filter((i: any) => i.type === 'folder');
-                            const directFiles = folderItems.filter((i: any) => i.type !== 'folder');
-                            if (subFolders.length > 0) {
-                                const innerMatch = findContentFolder(subFolders, contentType);
-                                if (innerMatch) {
-                                    const innerItems = await fetchFolderContents(innerMatch.entity_id);
-                                    allItems.push(...innerItems.map((i: any) => ({ ...i, _chapterName: folder.title })));
-                                } else {
-                                    allItems.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
-                                    for (const sf of subFolders) {
-                                        const sfItems = await fetchFolderContents(sf.entity_id);
-                                        allItems.push(...sfItems.filter((i: any) => i.type !== 'folder')
-                                            .map((i: any) => ({ ...i, _chapterName: folder.title + ' › ' + sf.title })));
+                        // Parallelize folder traversal instead of sequential loop
+                        const folderResults = await Promise.allSettled(
+                            topFolders.map(async (folder: any) => {
+                                const folderItems = await fetchFolderContents(folder.entity_id);
+                                const subFolders = folderItems.filter((i: any) => i.type === 'folder');
+                                const directFiles = folderItems.filter((i: any) => i.type !== 'folder');
+                                const items: any[] = [];
+                                if (subFolders.length > 0) {
+                                    const innerMatch = findContentFolder(subFolders, contentType);
+                                    if (innerMatch) {
+                                        const innerItems = await fetchFolderContents(innerMatch.entity_id);
+                                        items.push(...innerItems.map((i: any) => ({ ...i, _chapterName: folder.title })));
+                                    } else {
+                                        items.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
+                                        const sfResults = await Promise.allSettled(
+                                            subFolders.map(async (sf: any) => {
+                                                const sfItems = await fetchFolderContents(sf.entity_id);
+                                                return sfItems.filter((i: any) => i.type !== 'folder')
+                                                    .map((i: any) => ({ ...i, _chapterName: folder.title + ' › ' + sf.title }));
+                                            })
+                                        );
+                                        for (const r of sfResults) {
+                                            if (r.status === 'fulfilled') items.push(...r.value);
+                                        }
                                     }
+                                } else {
+                                    items.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
                                 }
-                            } else {
-                                allItems.push(...directFiles.map((i: any) => ({ ...i, _chapterName: folder.title })));
-                            }
+                                return items;
+                            })
+                        );
+                        const allItems: any[] = [];
+                        for (const r of folderResults) {
+                            if (r.status === 'fulfilled') allItems.push(...r.value);
                         }
                         extractedData = allItems;
                     }

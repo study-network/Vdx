@@ -1,7 +1,11 @@
+export const maxDuration = 10;
+
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { messaging } from '@/lib/firebase-admin';
 import { securedHandler } from '@/lib/api-auth';
+import { applyRateLimit } from '@/lib/api-auth';
+import { API_RATE_LIMIT } from '@/lib/rate-limiter';
 
 // POST: Add a new notification and send FCM push (Admin only)
 export async function POST(request: Request) {
@@ -27,7 +31,7 @@ export async function POST(request: Request) {
 
             if (error) throw error;
 
-            // 2. Send FCM push
+            // 2. Send FCM push (fire and forget — don't block response)
             let fcmResult = null;
             if (messaging) {
                 try {
@@ -60,21 +64,60 @@ export async function POST(request: Request) {
     }, { adminOnly: true });
 }
 
-// GET: Fetch notifications (PUBLIC - no auth needed)
+// GET: Fetch notifications (PUBLIC - rate limited but no auth required)
 export async function GET(request: Request) {
+    // Apply rate limiting to public endpoint
+    const rateLimitError = applyRateLimit(request, API_RATE_LIMIT);
+    if (rateLimitError) return rateLimitError;
+
     try {
         const { searchParams } = new URL(request.url);
         const appId = searchParams.get('appId');
 
-        let query = supabaseAdmin.from('notifications').select('*').order('createdAt', { ascending: false });
+        let query = supabaseAdmin
+            .from('notifications')
+            .select('*')
+            .order('createdAt', { ascending: false })
+            .limit(100); // Prevent unbounded result sets
+
         if (appId) query = query.eq('appId', appId);
 
-        const { data: notifications, error } = await query;
-        if (error) throw error;
+        const { data: notifications, error } = await query
+            .abortSignal(AbortSignal.timeout(5000)); // 5s timeout guard
 
-        return NextResponse.json({ success: true, data: notifications ?? [] });
+        if (error) {
+            console.error('[notifications/GET] Supabase error:', error.message);
+            // Return empty array instead of 500 — graceful degradation
+            return NextResponse.json(
+                { success: true, data: [], error: 'Temporary fetch error' },
+                {
+                    headers: {
+                        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+                    },
+                }
+            );
+        }
+
+        return NextResponse.json(
+            { success: true, data: notifications ?? [] },
+            {
+                headers: {
+                    'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+                },
+            }
+        );
     } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        console.error('[notifications/GET] Unhandled error:', error.message);
+        // Graceful fallback — never crash, always return valid JSON
+        return NextResponse.json(
+            { success: true, data: [] },
+            {
+                status: 200,
+                headers: {
+                    'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+                },
+            }
+        );
     }
 }
 

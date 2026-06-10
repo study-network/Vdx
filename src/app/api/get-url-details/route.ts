@@ -1,14 +1,22 @@
+export const maxDuration = 30;
+
 import { NextResponse } from 'next/server';
 import { securedHandler, sanitizeParam } from '@/lib/api-auth';
 import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
 import { autoDecrypt } from '@/lib/decrypt';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { resolvePwThor } from '@/lib/pw-thor-resolver';
+import {
+    makeVideoKey,
+    getCachedVideo,
+    setCachedVideo,
+    getFailedVideo,
+    setFailedVideo,
+} from '@/lib/video-url-cache';
 
 /**
- * Combined Video URL Details API
+ * Video URL Details API
  * 
- * Primary: 3-step upstream chain (get-url → kid → otp)
+ * Primary: 3-step upstream chain (get-url → kid → otp) via api.penpencil
  * Fallback: Pimaxer API (configured from admin panel / api_gallery)
  * 
  * Returns HLS + DASH URLs with signed tokens + DRM keys, ready for direct playback.
@@ -16,7 +24,7 @@ import { resolvePwThor } from '@/lib/pw-thor-resolver';
 
 import { getUpstreamUrl } from '@/lib/upstream';
 
-async function fetchJson(url: string, timeoutMs = 15000): Promise<any> {
+async function fetchJson(url: string, timeoutMs = 12000): Promise<any> {
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) {
         const body = await res.text().catch(() => '');
@@ -43,12 +51,11 @@ async function getFallbackVideoApi(): Promise<string | null> {
     return 'https://api.pimaxer.in/v2/videos/video-url-details';
 }
 
-// Try primary 3-step upstream chain
+// Try primary 3-step upstream chain (api.penpencil)
 async function resolvePrimary(batchId: string, childId: string) {
     // Step 1: Get Video URL (MPD + signedUrl)
     const UPSTREAM_VIDEO = await getUpstreamUrl('pw/video');
 
-    // If upstream URL not configured → fail clearly so fallback kicks in
     if (!UPSTREAM_VIDEO) {
         throw new Error('Upstream API URL not configured in Admin Panel → Settings');
     }
@@ -122,7 +129,7 @@ async function resolveFallback(batchId: string, childId: string) {
 
     console.log(`[get-url-details] Trying fallback: ${fallbackUrl}`);
     const url = `${fallbackUrl}?parentId=${encodeURIComponent(batchId)}&childId=${encodeURIComponent(childId)}`;
-    const data = await fetchJson(url, 20000);
+    const data = await fetchJson(url, 15000);
 
     if (!data?.success || !data?.data) {
         throw new Error('Fallback API returned invalid data');
@@ -137,7 +144,6 @@ export async function GET(request: Request) {
         const batchId = sanitizeParam(searchParams.get('batchId'));
         const childId = sanitizeParam(searchParams.get('childId'));
         const subjectId = sanitizeParam(searchParams.get('subjectId')) || 'default';
-        const firebaseUid = sanitizeParam(searchParams.get('firebaseUid'));
 
         if (!batchId || !childId) {
             return NextResponse.json(
@@ -146,26 +152,32 @@ export async function GET(request: Request) {
             );
         }
 
-        console.log(`[get-url-details] Starting: batch=${batchId}, child=${childId}, uid=${firebaseUid || 'none'}`);
+        const cacheKey = makeVideoKey(batchId, childId, subjectId);
 
-        // ── Priority: PW Thor Direct (per-user tokens) ──
-        // Only attempted when user has a PW account linked (firebaseUid present)
-        if (firebaseUid) {
-            try {
-                const pwResult = await resolvePwThor(batchId, childId, subjectId, firebaseUid);
-                if (pwResult) {
-                    console.log(`[get-url-details] PW Thor direct succeeded ✅`);
-                    return NextResponse.json(pwResult);
-                }
-            } catch (pwError: any) {
-                console.warn(`[get-url-details] PW Thor direct failed: ${pwError.message}`);
-            }
+        // ── Check in-memory cache first ──
+        const cached = getCachedVideo(cacheKey);
+        if (cached) {
+            console.log(`[get-url-details] Cache hit for ${batchId}:${childId}`);
+            return NextResponse.json(cached);
         }
 
-        // ── Primary: Our 3-step upstream chain ──
+        // ── Check negative cache (prevents retry storms) ──
+        const failedMsg = getFailedVideo(cacheKey);
+        if (failedMsg) {
+            console.log(`[get-url-details] Negative cache hit: ${failedMsg}`);
+            return NextResponse.json(
+                { success: false, error: failedMsg, cached_failure: true },
+                { status: 502 }
+            );
+        }
+
+        console.log(`[get-url-details] Starting: batch=${batchId}, child=${childId}`);
+
+        // ── Try primary: api.penpencil upstream chain ──
         try {
             const result = await resolvePrimary(batchId, childId);
             console.log(`[get-url-details] Primary succeeded`);
+            setCachedVideo(cacheKey, result);
             return NextResponse.json(result);
         } catch (primaryError: any) {
             console.warn(`[get-url-details] Primary failed: ${primaryError.message}`);
@@ -175,11 +187,14 @@ export async function GET(request: Request) {
         try {
             const result = await resolveFallback(batchId, childId);
             console.log(`[get-url-details] Fallback succeeded`);
+            setCachedVideo(cacheKey, result);
             return NextResponse.json(result);
         } catch (fallbackError: any) {
+            const errorMsg = 'Failed to resolve video from all sources';
             console.error(`[get-url-details] All sources failed: ${fallbackError.message}`);
+            setFailedVideo(cacheKey, errorMsg);
             return NextResponse.json(
-                { success: false, error: 'Failed to resolve video from all sources' },
+                { success: false, error: errorMsg },
                 { status: 502 }
             );
         }

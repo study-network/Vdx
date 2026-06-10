@@ -85,27 +85,24 @@ export async function GET(request: Request) {
             const since = new Date(Date.now() - days * 86400000).toISOString();
 
             if (query === 'overview') {
-                const [devicesRes, eventsRes, crashesRes, activeRes] = await Promise.all([
+                // Run ALL queries in parallel (was: 4 parallel + 3 sequential)
+                const [devicesRes, eventsRes, crashesRes, activeRes, crashData, screenRes, dailyRes] = await Promise.all([
                     supabaseAdmin.from('devices').select('id', { count: 'exact', head: true }),
                     supabaseAdmin.from('analytics_events').select('id', { count: 'exact', head: true }).gte('created_at', since),
                     supabaseAdmin.from('crash_reports').select('id', { count: 'exact', head: true }).gte('created_at', since),
-                    supabaseAdmin.from('analytics_events').select('user_id').gte('created_at', since),
+                    supabaseAdmin.from('analytics_events').select('user_id').gte('created_at', since).limit(10000),
+                    supabaseAdmin.from('crash_reports').select('device_id').gte('created_at', since).limit(10000),
+                    supabaseAdmin.from('analytics_events').select('screen_name').eq('event_type', 'screen_view').gte('created_at', since).not('screen_name', 'is', null).limit(10000),
+                    supabaseAdmin.from('analytics_events').select('created_at').gte('created_at', since).order('created_at', { ascending: true }).limit(10000),
                 ]);
 
                 const uniqueUsers = new Set((activeRes.data || []).map((e: any) => e.user_id).filter(Boolean));
 
                 const crashDevices = new Set<string>();
-                const crashData = await supabaseAdmin.from('crash_reports').select('device_id').gte('created_at', since);
                 (crashData.data || []).forEach((c: any) => { if (c.device_id) crashDevices.add(c.device_id); });
                 const totalDevices = devicesRes.count || 1;
                 const crashFreeRate = Math.round(((totalDevices - crashDevices.size) / totalDevices) * 100);
 
-                const screenRes = await supabaseAdmin
-                    .from('analytics_events')
-                    .select('screen_name')
-                    .eq('event_type', 'screen_view')
-                    .gte('created_at', since)
-                    .not('screen_name', 'is', null);
                 const screenCounts: Record<string, number> = {};
                 (screenRes.data || []).forEach((e: any) => {
                     if (e.screen_name) screenCounts[e.screen_name] = (screenCounts[e.screen_name] || 0) + 1;
@@ -114,12 +111,6 @@ export async function GET(request: Request) {
                     .sort((a, b) => b[1] - a[1])
                     .slice(0, 10)
                     .map(([name, count]) => ({ name, count }));
-
-                const dailyRes = await supabaseAdmin
-                    .from('analytics_events')
-                    .select('created_at')
-                    .gte('created_at', since)
-                    .order('created_at', { ascending: true });
                 const dailyCounts: Record<string, number> = {};
                 (dailyRes.data || []).forEach((e: any) => {
                     const day = e.created_at.substring(0, 10);

@@ -1,7 +1,9 @@
+export const maxDuration = 15;
+
 import { NextResponse } from 'next/server';
 import { securedHandler, sanitize } from '@/lib/api-auth';
 import { AUTH_RATE_LIMIT } from '@/lib/rate-limiter';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from '@/lib/supabase-admin';
 
 const PW_THOR_BASE = 'https://pwthor.live/api';
 
@@ -12,13 +14,6 @@ const COMMON_HEADERS: Record<string, string> = {
     'referer': 'https://pwthor.live/auth',
     'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36',
 };
-
-function getSupabase() {
-    return createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    );
-}
 
 /** Decode JWT exp claim without verifying signature */
 function getJwtExpiry(jwt: string): Date {
@@ -67,7 +62,7 @@ export async function POST(request: Request) {
                     'cookie': `anon_id=${anonId || crypto.randomUUID()}`,
                 },
                 body: JSON.stringify({ phoneNumber, otp }),
-                signal: AbortSignal.timeout(15000),
+                signal: AbortSignal.timeout(12000),
             });
 
             const data = await res.json();
@@ -83,9 +78,8 @@ export async function POST(request: Request) {
             const expiresAt = getJwtExpiry(data.accessToken);
             const finalAnonId = anonId || crypto.randomUUID();
 
-            // Store tokens in Supabase
-            const supabase = getSupabase();
-            const { error: dbError } = await supabase
+            // Store tokens in Supabase using the shared admin client
+            const { error: dbError } = await supabaseAdmin
                 .from('pw_tokens')
                 .upsert({
                     userId: firebaseUid,

@@ -1,3 +1,4 @@
+export const maxDuration = 10;
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { securedHandler } from '@/lib/api-auth';
