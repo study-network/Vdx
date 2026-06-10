@@ -185,7 +185,7 @@ export default async function Home() {
             </div>
 
             {/* ── Crash-Free Rate Bar ── */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+            <div className="liquid-glass-card rounded-xl shadow-sm p-5">
                 <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-bold text-slate-700 flex items-center gap-2">
                         <Bug className="w-4 h-4 text-red-500" /> App Stability (7 Days)
@@ -221,7 +221,7 @@ export default async function Home() {
             {/* ── Main Grid: Version + Health ── */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Version Distribution */}
-                <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="lg:col-span-2 liquid-glass-card rounded-xl shadow-sm overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                         <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                             <BarChart3 className="w-5 h-5 text-[#000AC3]" /> Version Distribution
@@ -246,7 +246,7 @@ export default async function Home() {
                 </div>
 
                 {/* API Health Monitor */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="liquid-glass-card rounded-xl shadow-sm overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                         <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                             {allHealthy ? <Wifi className="w-5 h-5 text-emerald-500" /> : <WifiOff className="w-5 h-5 text-red-500" />}
@@ -297,7 +297,7 @@ export default async function Home() {
             {/* ── Bottom Grid: Leaderboard + Activity ── */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* XP Leaderboard Preview */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="liquid-glass-card rounded-xl shadow-sm overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                         <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                             <Zap className="w-5 h-5 text-amber-500" /> Top XP Earners
@@ -330,7 +330,7 @@ export default async function Home() {
                 </div>
 
                 {/* Recent Activity */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="liquid-glass-card rounded-xl shadow-sm overflow-hidden">
                     <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                         <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                             <Bell className="w-5 h-5 text-[#000AC3]" /> Recent Activity
@@ -381,7 +381,7 @@ export default async function Home() {
                     { label: 'App Manager', href: '/app-version', icon: TrendingUp },
                     { label: 'Analytics', href: '/analytics', icon: BarChart3 },
                 ].map((item) => (
-                    <Link key={item.href} href={item.href} className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 hover:shadow-md hover:border-[#000AC3]/30 transition-all group text-center">
+                    <Link key={item.href} href={item.href} className="liquid-glass-card rounded-xl shadow-sm p-4 group text-center">
                         <item.icon className="w-5 h-5 text-[#000AC3] mx-auto mb-2 group-hover:scale-110 transition-transform" />
                         <p className="font-bold text-slate-800 text-xs">{item.label}</p>
                     </Link>
@@ -404,7 +404,7 @@ function StatCard({ icon, label, value, color, subtitle }: {
     };
 
     return (
-        <div className="bg-white rounded-xl border border-slate-100 p-5 shadow-sm hover:shadow-md transition-shadow">
+        <div className="liquid-glass-card rounded-xl p-5 shadow-sm">
             <div className="flex items-center gap-3 mb-3">
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${colorClasses[color] || colorClasses.indigo}`}>
                     {icon}

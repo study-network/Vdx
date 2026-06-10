@@ -5,8 +5,55 @@
 }
 
 body {
-  background-color: #f0f4ff; /* slightly blue-tinted slate for liquid glass look */
+  background: 
+    radial-gradient(circle at 15% 50%, rgba(0, 10, 195, 0.08), transparent 35%),
+    radial-gradient(circle at 85% 30%, rgba(14, 36, 200, 0.12), transparent 35%),
+    radial-gradient(circle at 50% 100%, rgba(80, 0, 200, 0.08), transparent 40%),
+    #eef2ff;
+  background-attachment: fixed;
   color: #1e293b; /* slate-800 */
+  min-height: 100vh;
+}
+
+/* ── Liquid Glass Utility ── */
+.liquid-glass-card {
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.02) inset,
+    0 8px 32px rgba(0, 10, 195, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.02);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-glass-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.4) 0%, transparent 40%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.liquid-glass-card:hover {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 
+    0 1px 0 rgba(255, 255, 255, 1) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.02) inset,
+    0 12px 48px rgba(0, 10, 195, 0.12),
+    0 4px 16px rgba(0, 0, 0, 0.04);
+  transform: translateY(-2px);
+}
+
+.liquid-glass-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* Smooth scroll */

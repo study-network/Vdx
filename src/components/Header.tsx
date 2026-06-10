@@ -134,21 +134,18 @@ export default function Header() {
 
   return (
     <>
-      <header className="h-16 flex items-center justify-between px-6 sticky top-0 z-30 relative overflow-hidden">
+      <header className="liquid-glass-card h-16 flex items-center justify-between px-6 sticky top-0 z-30 relative border-b-0 rounded-none">
         
         {/* Fluid Glass Background */}
-        <div className="absolute inset-0 z-0 pointer-events-none" style={{ background: '#f8fafc' }}>
+        <div className="absolute inset-0 z-0 pointer-events-none">
             <FluidGlass 
-              mode="bar" 
-              barProps={{
-                scale: 0.2,
-                ior: 1,
-                thickness: 1,
-                chromaticAberration: 0.02,
-                anisotropy: 0,
-                color: '#e2e8f0', // Slight gray tint to match slate-50/100
-                attenuationColor: '#f8fafc',
-                attenuationDistance: 0.1
+              mode="lens" 
+              lensProps={{
+                scale: 0.15,
+                ior: 1.15,
+                thickness: 5,
+                anisotropy: 0.05,
+                chromaticAberration: 0.1,
               }}
             />
         </div>
