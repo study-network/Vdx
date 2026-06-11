@@ -124,6 +124,12 @@ export function invalidateConfigCache(key: string): void {
  */
 export async function refreshGlobalPwToken(): Promise<string | null> {
     try {
+        const clientSecret = process.env.PW_CLIENT_SECRET;
+        if (!clientSecret) {
+            console.error('[Upstream] Missing PW_CLIENT_SECRET environment variable for token refresh.');
+            return null;
+        }
+
         const refreshToken = await getConfigValue('pwRefreshToken');
         if (!refreshToken) {
             console.error('[Upstream] No pwRefreshToken available in database to perform refresh.');
@@ -146,7 +152,7 @@ export async function refreshGlobalPwToken(): Promise<string | null> {
             },
             body: JSON.stringify({
                 client_id: 'system-admin',
-                client_secret: 'KjPXuAVfC5xbmgreETNMaL7z',
+                client_secret: clientSecret,
                 grant_type: 'refresh_token',
                 refresh_token: refreshToken,
                 organizationId: '5eb393ee95fab7468a79d189'
