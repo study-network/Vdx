@@ -14,18 +14,22 @@ export async function GET(request: Request) {
             }
 
             // Run independent queries in parallel to reduce latency
+            // ⚡ Bolt Optimization: Combined `uniqueUsers` into the main `enrollments` query.
+            // Avoided merging the `recentEnrollments` query because replacing a highly-optimized database
+            // `ORDER BY enrolledAt DESC LIMIT 10` with application-level data loading and an in-memory JS sort
+            // is a severe anti-pattern that increases memory usage, CPU, bandwidth and can lead to incorrect data outputs
+            // if PostgREST limits are enforced. The single-pass loop prevents duplicate data loads.
             const [
                 { count: batchCount },
                 { count: enrollmentCount },
-                { data: uniqueUsers },
                 { data: enrollments },
                 { data: recentEnrollments },
                 { data: batches }
             ] = await Promise.all([
                 supabaseAdmin.from('batches').select('*', { count: 'exact', head: true }).eq('appId', appId),
                 supabaseAdmin.from('enrollments').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('userId').eq('appId', appId),
                 supabaseAdmin.from('enrollments').select(`
+                    userId,
                     batchId,
                     batch:batches (title, status)
                 `).eq('appId', appId),
@@ -37,21 +41,30 @@ export async function GET(request: Request) {
                 supabaseAdmin.from('batches').select('id').eq('appId', appId)
             ]);
 
-            const uniqueUserCount = new Set((uniqueUsers || []).map((u: { userId: string }) => u.userId)).size;
-
+            const uniqueUsersSet = new Set<string>();
             const batchEnrollmentMap: Record<string, { title: string; status: string; count: number }> = {};
-            (enrollments || []).forEach((eObj: unknown) => {
-                const e = eObj as { batchId: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
-                const bId = e.batchId;
-                if (!batchEnrollmentMap[bId]) {
-                    batchEnrollmentMap[bId] = {
-                        title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
-                        status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
-                        count: 0,
-                    };
+
+            const enrollmentsList = enrollments || [];
+            // Single-pass loop to calculate both unique users and batch enrollments
+            for (let i = 0; i < enrollmentsList.length; i++) {
+                const e = enrollmentsList[i] as { userId?: string; batchId?: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
+                if (e.userId) {
+                    uniqueUsersSet.add(e.userId);
                 }
-                batchEnrollmentMap[bId].count++;
-            });
+                const bId = e.batchId;
+                if (bId) {
+                    if (!batchEnrollmentMap[bId]) {
+                        batchEnrollmentMap[bId] = {
+                            title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
+                            status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
+                            count: 0,
+                        };
+                    }
+                    batchEnrollmentMap[bId].count++;
+                }
+            }
+
+            const uniqueUserCount = uniqueUsersSet.size;
 
             const topBatches = Object.entries(batchEnrollmentMap)
                 .map(([id, data]) => ({ id, ...data }))

@@ -1,0 +1,3 @@
+## 2025-05-18 - Anti-pattern: Replacing DB limits with JS Sorts
+**Learning:** When optimizing database queries, replacing highly optimized database-level operations (like `ORDER BY ... LIMIT`) with application-level full-table data fetches and in-memory JavaScript sorting is a severe performance anti-pattern. It causes memory bloat, increases CPU and bandwidth usage, and can result in inaccurate data if PostgREST pagination limits are enforced.
+**Action:** When merging queries, retain database-level limits and sorts for distinct data slices. Use single-pass loops only for aggregations (like counts and sets) on data that must be fully loaded anyway.
