@@ -4,3 +4,6 @@
 ## 2026-05-30 - Component Accessibility Polishing
 **Learning:** Found multiple common interaction components (search, notifications, logout) in the main Header that lacked proper aria-labels and keyboard focus indicators, relying purely on visual cues and titles which are insufficient for screen readers and keyboard navigation.
 **Action:** Always add explicit aria-label attributes to input fields and icon-only buttons, set aria-hidden on decorative Lucide icons to avoid redundant screen reader announcements, and implement focus-visible styles for keyboard accessibility without relying solely on default browser outlines.
+## 2024-06-12 - Missing Close Button Accessibility
+**Learning:** Found a common accessibility issue where icon-only modal close buttons lacked screen reader context and keyboard focus states. They relied purely on visual cues, making them inaccessible for screen reader users and difficult to spot for keyboard users.
+**Action:** Always add `aria-label` and `title` attributes to icon-only buttons, apply `aria-hidden="true"` to decorative icons (like Lucide React's `<X />`), and ensure distinct keyboard focus states using utility classes like `focus-visible:ring-2`.
