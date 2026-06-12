@@ -1,0 +1,3 @@
+## 2024-06-12 - Parallel Queries Anti-Pattern
+**Learning:** Running multiple parallel database queries on the exact same table for different column subsets or aggregations causes redundant memory allocation and latency overhead. In PostgREST/Supabase, relying on full-table array `.length` for analytics counts is dangerous and will silently truncate results if default pagination limits (1000 rows) are hit.
+**Action:** When calculating complex aggregates over the same table, merge redundant network queries into a single data fetch while carefully preserving exact explicit `COUNT` queries (`{ count: 'exact', head: true }`) for accuracy.
