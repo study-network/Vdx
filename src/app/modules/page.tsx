@@ -161,7 +161,7 @@ export default function ModulesPage() {
             {showCreate && (
                 <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-xl relative">
-                        <button onClick={() => setShowCreate(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+                        <button onClick={() => setShowCreate(false)} aria-label="Close" title="Close" className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000AC3] rounded-md"><X className="w-5 h-5" aria-hidden="true" /></button>
                         <h2 className="text-xl font-bold text-slate-900 mb-1">Create Logic Module</h2>
                         <p className="text-sm text-slate-500 mb-5">Define a reusable playback pipeline</p>
                         <form onSubmit={handleCreate} className="space-y-4">

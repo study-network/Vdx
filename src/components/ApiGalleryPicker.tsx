@@ -39,7 +39,7 @@ export default function ApiGalleryPicker({ onSelect, onClose, filterTag }: Props
                     <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                         <Library className="w-5 h-5 text-[#000AC3]" /> Pick from API Gallery
                     </h2>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} aria-label="Close" title="Close" className="text-slate-400 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000AC3] rounded-md"><X className="w-5 h-5" aria-hidden="true" /></button>
                 </div>
 
                 <div className="px-5 py-3 border-b border-slate-50 shrink-0 space-y-3">
