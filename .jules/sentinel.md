@@ -6,3 +6,7 @@
 **Vulnerability:** API key validation across various endpoints (`isApiKeyValid`, `pw-batches`, `sw-proxy`) was using standard string equality (`===` or `!==`). This is susceptible to timing attacks, where an attacker can deduce the API key character-by-character based on the time the comparison takes to return false.
 **Learning:** Standard string equality operators short-circuit on the first mismatched character. This small timing difference can be measured over a network to exploit secrets.
 **Prevention:** Always use a constant-time comparison algorithm, such as `crypto.timingSafeEqual` in Node.js, when comparing secrets like API keys or tokens. A reusable `secureCompare` function was added to `src/lib/api-auth.ts` to enforce this.
+## 2024-05-31 - Prevent Predictable Token Generation with Cryptographically Secure Randomness
+**Vulnerability:** `Math.random()` was being used to generate study group invite codes (`generateInviteCode`). `Math.random()` is a pseudo-random number generator that is not cryptographically secure, meaning its outputs can be predicted if enough values are observed.
+**Learning:** Using `Math.random()` to generate any form of token, secret, or ID intended for security purposes (like an invite code granting access to private groups) introduces a risk of prediction attacks.
+**Prevention:** Always use a cryptographically secure random number generator (CSPRNG) like `crypto.randomInt()` or `crypto.randomBytes()` in Node.js for generating tokens, invite codes, or secrets to ensure unpredictability.
