@@ -33,6 +33,7 @@ export async function GET(request: Request) {
             const appId = searchParams.get('appId');
             const reqPage = searchParams.get('page');
             const reqSearch = searchParams.get('search');
+            const reqLimit = searchParams.get('limit');
 
             if (!appId) {
                 const { data: batches, error } = await supabaseAdmin
@@ -46,16 +47,18 @@ export async function GET(request: Request) {
             // ── PW early-exit: serve from static JSON, no external API needed ──────
             if (appId === PW_APP_ID) {
                 const page = Math.max(1, parseInt(reqPage ?? '1', 10) || 1);
-                const limit = PW_PAGE_SIZE;
                 const search = reqSearch?.trim().toLowerCase() ?? '';
+                // Support `limit=all` to return everything, or a custom number
+                const isAll = reqLimit?.toLowerCase() === 'all';
+                const limit = isAll ? Infinity : Math.max(1, parseInt(reqLimit ?? String(PW_PAGE_SIZE), 10) || PW_PAGE_SIZE);
 
                 const filtered = search
                     ? PW_ALL_BATCHES.filter((b) => matchesPWBatch(b, search))
                     : PW_ALL_BATCHES;
 
                 const total = filtered.length;
-                const start = (page - 1) * limit;
-                const pageData = filtered.slice(start, start + limit);
+                const start = isAll ? 0 : (page - 1) * limit;
+                const pageData = isAll ? filtered : filtered.slice(start, start + limit);
 
                 const mapped = pageData.map((b) => ({
                     id: b.batchId ?? b._id,
@@ -79,6 +82,7 @@ export async function GET(request: Request) {
                     isExternal: true,
                 }));
 
+                const effectiveLimit = isAll ? total : limit;
                 return NextResponse.json({
                     success: true,
                     count: mapped.length,
@@ -86,11 +90,11 @@ export async function GET(request: Request) {
                     totalItems: total,
                     totalAll: PW_TOTAL,
                     pagination: {
-                        page,
-                        limit,
+                        page: isAll ? 1 : page,
+                        limit: effectiveLimit,
                         total,
-                        totalPages: Math.ceil(total / limit),
-                        hasMore: page < Math.ceil(total / limit),
+                        totalPages: isAll ? 1 : Math.ceil(total / limit),
+                        hasMore: isAll ? false : page < Math.ceil(total / limit),
                     },
                     source: 'static',
                 }, {
