@@ -145,8 +145,18 @@ export async function GET(request: Request) {
                 return NextResponse.json({ success: false, error: 'batch_id is required for Selection Way' }, { status: 400 });
             }
 
-            const swCached = await getCachedResponse(cacheKey);
+            let swCached = await getCachedResponse(cacheKey);
             if (swCached) {
+                try {
+                    let cachedStr = JSON.stringify(swCached);
+                    if (cachedStr.includes('vidya-x-application.vercel.app')) {
+                        const currentHost = new URL(request.url).host;
+                        cachedStr = cachedStr.replace(/vidya-x-application\.vercel\.app/g, currentHost);
+                        swCached = JSON.parse(cachedStr);
+                    }
+                } catch (e) {
+                    // Fail-safe
+                }
                 return NextResponse.json({ success: true, data: swCached, source: 'cache', routeKey });
             }
 
