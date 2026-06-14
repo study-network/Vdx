@@ -169,7 +169,11 @@ export async function GET(request: Request) {
                         }
                         // If batchesApi is self-referencing (calls our own Vercel deployment),
                         // we must pass the internal API key so securedHandler allows it through
+                        const reqUrl = new URL(request.url);
+                        const currentHost = request.headers.get('host') || reqUrl.host;
                         const isSelfRef = fetchUrl.includes('vidya-x-application.vercel.app') ||
+                            fetchUrl.includes('backend.vidyax.site') ||
+                            (currentHost && fetchUrl.includes(currentHost)) ||
                             fetchUrl.includes('localhost') ||
                             fetchUrl.includes('127.0.0.1');
                         if (isSelfRef && process.env.API_SECRET_KEY) {
