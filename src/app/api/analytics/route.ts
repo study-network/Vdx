@@ -13,19 +13,17 @@ export async function GET(request: Request) {
                 return NextResponse.json({ success: false, error: 'appId is required' }, { status: 400 });
             }
 
-            // Run independent queries in parallel to reduce latency
+            // Consolidate queries to reduce redundant database load and network overhead, while avoiding unbounded table scans/sorts
             const [
-                { count: batchCount },
+                { count: batchCount, data: batches },
                 { count: enrollmentCount },
-                { data: uniqueUsers },
                 { data: enrollments },
-                { data: recentEnrollments },
-                { data: batches }
+                { data: recentEnrollments }
             ] = await Promise.all([
-                supabaseAdmin.from('batches').select('*', { count: 'exact', head: true }).eq('appId', appId),
+                supabaseAdmin.from('batches').select('id', { count: 'exact' }).eq('appId', appId),
                 supabaseAdmin.from('enrollments').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('userId').eq('appId', appId),
                 supabaseAdmin.from('enrollments').select(`
+                    userId,
                     batchId,
                     batch:batches (title, status)
                 `).eq('appId', appId),
@@ -33,30 +31,38 @@ export async function GET(request: Request) {
                     userId,
                     enrolledAt,
                     batch:batches (title)
-                `).eq('appId', appId).order('enrolledAt', { ascending: false }).limit(10),
-                supabaseAdmin.from('batches').select('id').eq('appId', appId)
+                `).eq('appId', appId).order('enrolledAt', { ascending: false }).limit(10)
             ]);
 
-            const uniqueUserCount = new Set((uniqueUsers || []).map((u: { userId: string }) => u.userId)).size;
-
+            const uniqueUserIds = new Set<string>();
             const batchEnrollmentMap: Record<string, { title: string; status: string; count: number }> = {};
-            (enrollments || []).forEach((eObj: unknown) => {
-                const e = eObj as { batchId: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
-                const bId = e.batchId;
-                if (!batchEnrollmentMap[bId]) {
-                    batchEnrollmentMap[bId] = {
-                        title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
-                        status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
-                        count: 0,
-                    };
-                }
-                batchEnrollmentMap[bId].count++;
-            });
 
-            const topBatches = Object.entries(batchEnrollmentMap)
-                .map(([id, data]) => ({ id, ...data }))
-                .sort((a, b) => b.count - a.count)
-                .slice(0, 5);
+            const enrollmentList = enrollments || [];
+            for (let i = 0; i < enrollmentList.length; i++) {
+                const e = enrollmentList[i] as { userId?: string; batchId?: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
+
+                if (e.userId) uniqueUserIds.add(e.userId);
+
+                const bId = e.batchId;
+                if (bId) {
+                    if (!batchEnrollmentMap[bId]) {
+                        batchEnrollmentMap[bId] = {
+                            title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
+                            status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
+                            count: 0,
+                        };
+                    }
+                    batchEnrollmentMap[bId].count++;
+                }
+            }
+
+            const topBatches = [];
+            for (const id in batchEnrollmentMap) {
+                topBatches.push({ id, ...batchEnrollmentMap[id] });
+            }
+            topBatches.sort((a, b) => b.count - a.count);
+            const top5Batches = topBatches.slice(0, 5);
+
             const batchIds = (batches || []).map((b: { id: string }) => b.id);
 
             let subjectCount = 0;
@@ -73,9 +79,9 @@ export async function GET(request: Request) {
                 data: {
                     batchCount: batchCount || 0,
                     enrollmentCount: enrollmentCount || 0,
-                    uniqueUserCount,
+                    uniqueUserCount: uniqueUserIds.size,
                     subjectCount,
-                    topBatches,
+                    topBatches: top5Batches,
                     recentEnrollments: recentEnrollments || [],
                 }
             });
