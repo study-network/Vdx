@@ -17,15 +17,21 @@ export async function POST(request: Request) {
             const message = typeof body.message === 'string' ? body.message.trim() : '';
             const appId = typeof body.appId === 'string' ? body.appId.trim() : 'vidyax';
             const type = ['info', 'update', 'alert', 'promo'].includes(body.type) ? body.type : 'info';
+            const image = typeof body.image === 'string' ? body.image.trim() : '';
+            const link = typeof body.link === 'string' ? body.link.trim() : '';
 
             if (!title || !message) {
                 return NextResponse.json({ success: false, error: 'Title and message are required' }, { status: 400 });
             }
 
+            const dbMessage = (image || link)
+                ? JSON.stringify({ text: message, image, link })
+                : message;
+
             // 1. Save to Supabase
             const { data: newNotification, error } = await supabaseAdmin
                 .from('notifications')
-                .insert([{ appId, title, message, type }])
+                .insert([{ appId, title, message: dbMessage, type }])
                 .select()
                 .single();
 
@@ -42,13 +48,20 @@ export async function POST(request: Request) {
                     fcmResult = await messaging.send({
                         topic,
                         notification: { title, body: message },
-                        data: { type, appId, notificationId: newNotification?.id?.toString() || '' },
+                        data: { 
+                            type, 
+                            appId, 
+                            notificationId: newNotification?.id?.toString() || '',
+                            image,
+                            link,
+                        },
                         android: {
                             priority: 'high',
                             notification: {
                                 channelId: 'vidyax_high',
                                 priority: 'high',
                                 defaultSound: true,
+                                imageUrl: image || undefined,
                             },
                         },
                     });
