@@ -10,7 +10,7 @@ export default function ManageAppsPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingApp, setEditingApp] = useState<any>(null);
 
-    const emptyApp = { title: '', description: '', version: '1.0.0', status: 'DRAFT', badge: 'NONE', installs: '0', iconUrl: '' };
+    const emptyApp = { title: '', description: '', version: '1.0.0', status: 'DRAFT', badge: 'NONE', installs: '0', iconUrl: '', appUrl: '' };
     const [formData, setFormData] = useState(emptyApp);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -44,6 +44,7 @@ export default function ManageAppsPage() {
             badge: app.badge || 'NONE',
             installs: app.installs?.toString() || '0',
             iconUrl: app.iconUrl || '',
+            appUrl: app.appUrl || '',
         });
         setIsModalOpen(true);
     };
@@ -122,9 +123,16 @@ export default function ManageAppsPage() {
                                             <img src={app.iconUrl} alt={app.title} className="w-full h-full object-cover" />
                                         ) : app.status === 'LIVE' ? <AppWindow className="w-7 h-7" /> : <Smartphone className="w-7 h-7" />}
                                     </div>
-                                    <span className={`px-3 py-1 rounded-full text-xs font-bold border ${app.status === 'LIVE' ? 'bg-green-100 text-green-700 border-green-200' : app.status === 'UPCOMING' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-amber-100 text-amber-700 border-amber-200'}`}>
-                                        {app.status}
-                                    </span>
+                                    <div className="flex flex-col items-end gap-1.5">
+                                        <span className={`px-3 py-1 rounded-full text-xs font-bold border ${app.status === 'LIVE' ? 'bg-green-100 text-green-700 border-green-200' : app.status === 'UPCOMING' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-amber-100 text-amber-700 border-amber-200'}`}>
+                                            {app.status}
+                                        </span>
+                                        {app.appUrl && (
+                                            <span className="px-2 py-0.5 rounded bg-blue-50 text-[#000AC3] border border-blue-100 text-[10px] font-extrabold uppercase tracking-wider">
+                                                Web App
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
 
                                 <h3 className="text-lg font-black text-slate-900 mb-1">{app.title}</h3>
@@ -206,6 +214,12 @@ export default function ManageAppsPage() {
                                     <input value={formData.iconUrl} onChange={e => setFormData({ ...formData, iconUrl: e.target.value })} type="url" className="flex-1 px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" placeholder="https://example.com/icon.png" />
                                 </div>
                                 <p className="text-xs text-slate-400 mt-1">Paste a direct image URL. Leave empty for default icon.</p>
+                            </div>
+                            {/* App URL (Optional WebView) */}
+                            <div>
+                                <label className="block text-sm font-semibold text-slate-700 mb-1">App URL (Optional WebView)</label>
+                                <input value={formData.appUrl} onChange={e => setFormData({ ...formData, appUrl: e.target.value })} type="url" className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#000AC3] text-sm" placeholder="https://mywebapp.com" />
+                                <p className="text-xs text-slate-400 mt-1">Provide a URL if you want this app to open as a Web View inside VidyaX.</p>
                             </div>
                             <button disabled={isSubmitting} type="submit" className="w-full py-3 bg-[#000AC3] text-white font-bold rounded-lg shadow-md hover:bg-blue-800 disabled:opacity-50 mt-6 md:mt-4">
                                 {isSubmitting ? 'Saving...' : (editingApp ? 'Save Changes' : 'Publish App')}
