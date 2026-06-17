@@ -67,35 +67,37 @@ export async function GET() {
 
         const allSessions = sessions || [];
 
-        // Version distribution counts
         const versionMap: Record<string, number> = {};
-        allSessions.forEach((s) => {
+        const platformMap: Record<string, number> = {};
+
+        const now = Date.now();
+        let active24h = 0;
+        let active7d = 0;
+        let active30d = 0;
+
+        for (let i = 0; i < allSessions.length; i++) {
+            const s = allSessions[i];
+
+            // Platform
+            const p = s.platform || 'unknown';
+            platformMap[p] = (platformMap[p] || 0) + 1;
+
+            // Version
             const v = s.app_version || 'unknown';
             versionMap[v] = (versionMap[v] || 0) + 1;
-        });
+
+            // Active users
+            if (s.last_seen) {
+                const timeDiff = now - new Date(s.last_seen).getTime();
+                if (timeDiff < 24 * 60 * 60 * 1000) active24h++;
+                if (timeDiff < 7 * 24 * 60 * 60 * 1000) active7d++;
+                if (timeDiff < 30 * 24 * 60 * 60 * 1000) active30d++;
+            }
+        }
 
         const versionDistribution = Object.entries(versionMap)
             .map(([version, count]) => ({ version, count }))
             .sort((a, b) => b.count - a.count);
-
-        // Active users (seen in last 24h / 7d / 30d)
-        const now = Date.now();
-        const active24h = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 24 * 60 * 60 * 1000
-        ).length;
-        const active7d = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 7 * 24 * 60 * 60 * 1000
-        ).length;
-        const active30d = allSessions.filter(
-            (s) => now - new Date(s.last_seen).getTime() < 30 * 24 * 60 * 60 * 1000
-        ).length;
-
-        // Platform distribution
-        const platformMap: Record<string, number> = {};
-        allSessions.forEach((s) => {
-            const p = s.platform || 'unknown';
-            platformMap[p] = (platformMap[p] || 0) + 1;
-        });
 
         return NextResponse.json({
             success: true,
