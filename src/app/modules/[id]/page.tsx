@@ -150,9 +150,9 @@ export default function ModuleBuilderPage() {
                             <span className="px-1.5 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-bold rounded font-mono">{step.method || 'GET'}</span>
                         </div>
                         <div className="flex items-center gap-1">
-                            <button onClick={(e) => { e.stopPropagation(); moveStep(idx, 'up', isContent); }} disabled={idx === 0} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); moveStep(idx, 'down', isContent); }} disabled={idx === stepList.length - 1} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"><ChevronDown className="w-4 h-4" /></button>
-                            <button onClick={(e) => { e.stopPropagation(); removeStep(step.id, isContent); }} className="p-1 text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                            <button onClick={(e) => { e.stopPropagation(); moveStep(idx, 'up', isContent); }} disabled={idx === 0} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" aria-label="Move step up" title="Move step up"><ChevronUp className="w-4 h-4" aria-hidden="true" /></button>
+                            <button onClick={(e) => { e.stopPropagation(); moveStep(idx, 'down', isContent); }} disabled={idx === stepList.length - 1} className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30" aria-label="Move step down" title="Move step down"><ChevronDown className="w-4 h-4" aria-hidden="true" /></button>
+                            <button onClick={(e) => { e.stopPropagation(); removeStep(step.id, isContent); }} className="p-1 text-slate-400 hover:text-red-500" aria-label="Delete step" title="Delete step"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
                         </div>
                     </div>
 
