@@ -14,50 +14,54 @@ export async function GET(request: Request) {
             }
 
             // Run independent queries in parallel to reduce latency
+            // ⚡ Bolt Optimization: Combined multiple table queries into single passes
             const [
-                { count: batchCount },
-                { count: enrollmentCount },
-                { data: uniqueUsers },
-                { data: enrollments },
-                { data: recentEnrollments },
-                { data: batches }
+                { data: enrollments, count: enrollmentCount },
+                { data: batches, count: batchCount },
+                { data: recentEnrollments }
             ] = await Promise.all([
-                supabaseAdmin.from('batches').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('userId').eq('appId', appId),
-                supabaseAdmin.from('enrollments').select(`
-                    batchId,
-                    batch:batches (title, status)
-                `).eq('appId', appId),
+                supabaseAdmin.from('enrollments').select('userId, batchId', { count: 'exact' }).eq('appId', appId),
+                supabaseAdmin.from('batches').select('id, title, status', { count: 'exact' }).eq('appId', appId),
                 supabaseAdmin.from('enrollments').select(`
                     userId,
                     enrolledAt,
                     batch:batches (title)
-                `).eq('appId', appId).order('enrolledAt', { ascending: false }).limit(10),
-                supabaseAdmin.from('batches').select('id').eq('appId', appId)
+                `).eq('appId', appId).order('enrolledAt', { ascending: false }).limit(10)
             ]);
 
-            const uniqueUserCount = new Set((uniqueUsers || []).map((u: { userId: string }) => u.userId)).size;
+            // Single-pass Node.js aggregations for enrollments
+            const uniqueUsers = new Set<string>();
+            const batchEnrollmentMap: Record<string, { count: number }> = {};
 
-            const batchEnrollmentMap: Record<string, { title: string; status: string; count: number }> = {};
-            (enrollments || []).forEach((eObj: unknown) => {
-                const e = eObj as { batchId: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
-                const bId = e.batchId;
-                if (!batchEnrollmentMap[bId]) {
-                    batchEnrollmentMap[bId] = {
-                        title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
-                        status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
-                        count: 0,
-                    };
+            for (let i = 0; i < (enrollments?.length || 0); i++) {
+                const e = enrollments![i];
+                if (e.userId) uniqueUsers.add(e.userId);
+
+                if (e.batchId) {
+                    batchEnrollmentMap[e.batchId] = batchEnrollmentMap[e.batchId] || { count: 0 };
+                    batchEnrollmentMap[e.batchId].count++;
                 }
-                batchEnrollmentMap[bId].count++;
-            });
+            }
 
+            const uniqueUserCount = uniqueUsers.size;
+
+            // Map batch details
+            type BatchType = { id: string, title?: string, status?: string };
+            const batchDetailsMap = new Map((batches || []).map((b: BatchType) => [b.id, b]));
             const topBatches = Object.entries(batchEnrollmentMap)
-                .map(([id, data]) => ({ id, ...data }))
+                .map(([id, data]) => {
+                    const batch = batchDetailsMap.get(id) as BatchType | undefined;
+                    return {
+                        id,
+                        title: batch?.title || 'Unknown',
+                        status: batch?.status || 'DRAFT',
+                        count: data.count
+                    };
+                })
                 .sort((a, b) => b.count - a.count)
                 .slice(0, 5);
-            const batchIds = (batches || []).map((b: { id: string }) => b.id);
+
+            const batchIds = (batches || []).map((b: BatchType) => b.id);
 
             let subjectCount = 0;
             if (batchIds.length > 0) {
