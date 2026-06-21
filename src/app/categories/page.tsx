@@ -195,8 +195,8 @@ export default function CategoryManagerPage() {
                         className="flex-1 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
                     />
                     {searchQuery && (
-                        <button onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-slate-600">
-                            <X className="w-4 h-4" />
+                        <button onClick={() => setSearchQuery('')} aria-label="Clear search" className="text-slate-400 hover:text-slate-600 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-[#000AC3] rounded">
+                            <X aria-hidden="true" className="w-4 h-4" />
                         </button>
                     )}
                 </div>
@@ -247,14 +247,14 @@ export default function CategoryManagerPage() {
                                         <code className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-1 rounded-md">{cat.slug}</code>
                                     </td>
                                     <td className="px-6 py-4">
-                                        <button onClick={() => toggleActive(cat)} className="group cursor-pointer">
+                                        <button onClick={() => toggleActive(cat)} role="switch" aria-checked={cat.isActive} aria-label={`Toggle ${cat.name} active status`} className="group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000AC3] rounded-full">
                                             {cat.isActive ? (
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 group-hover:bg-emerald-100 transition-colors">
-                                                    <ToggleRight className="w-3.5 h-3.5" /> Active
+                                                    <ToggleRight aria-hidden="true" className="w-3.5 h-3.5" /> Active
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 group-hover:bg-amber-100 transition-colors">
-                                                    <ToggleLeft className="w-3.5 h-3.5" /> Inactive
+                                                    <ToggleLeft aria-hidden="true" className="w-3.5 h-3.5" /> Inactive
                                                 </span>
                                             )}
                                         </button>
@@ -263,17 +263,19 @@ export default function CategoryManagerPage() {
                                         <div className="flex items-center justify-end gap-1.5">
                                             <button
                                                 onClick={() => openEditModal(cat)}
-                                                className="p-2 text-slate-400 hover:text-[#000AC3] hover:bg-[#000AC3]/5 rounded-lg transition-all"
+                                                aria-label={`Edit ${cat.name}`}
+                                                className="p-2 text-slate-400 hover:text-[#000AC3] hover:bg-[#000AC3]/5 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000AC3]"
                                                 title="Edit"
                                             >
-                                                <Pencil className="w-4 h-4" />
+                                                <Pencil aria-hidden="true" className="w-4 h-4" />
                                             </button>
                                             <button
                                                 onClick={() => setDeleteTarget(cat)}
-                                                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                                aria-label={`Delete ${cat.name}`}
+                                                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                                                 title="Delete"
                                             >
-                                                <Trash2 className="w-4 h-4" />
+                                                <Trash2 aria-hidden="true" className="w-4 h-4" />
                                             </button>
                                         </div>
                                     </td>
@@ -300,8 +302,8 @@ export default function CategoryManagerPage() {
                                         {editingCategory ? 'Edit Category' : 'Add Category'}
                                     </h3>
                                 </div>
-                                <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
-                                    <X className="w-5 h-5 text-slate-400" />
+                                <button onClick={() => setIsModalOpen(false)} aria-label="Close modal" className="p-2 hover:bg-slate-100 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000AC3]">
+                                    <X aria-hidden="true" className="w-5 h-5 text-slate-400" />
                                 </button>
                             </div>
                         </div>
