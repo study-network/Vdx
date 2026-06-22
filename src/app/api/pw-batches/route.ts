@@ -51,8 +51,7 @@ function sanitize(value: string | null): string {
   return value.replace(/<[^>]*>/g, '').trim().substring(0, 200);
 }
 
-function matchesBatch(batch: Batch, query: string): boolean {
-  const q = query.toLowerCase();
+function matchesBatch(batch: Batch, q: string): boolean {
   return (
     batch.batchName.toLowerCase().includes(q) ||
     (batch.byName?.toLowerCase() ?? '').includes(q) ||
@@ -93,8 +92,9 @@ export async function GET(request: Request) {
   const search = sanitize(searchParams.get('search') ?? searchParams.get('q'));
 
   // 3. Filter (if search) or use full list
-  const filtered = search
-    ? ALL_BATCHES.filter((b) => matchesBatch(b, search))
+  const searchLower = search.toLowerCase();
+  const filtered = searchLower
+    ? ALL_BATCHES.filter((b) => matchesBatch(b, searchLower))
     : ALL_BATCHES;
 
   const totalFiltered = filtered.length;
