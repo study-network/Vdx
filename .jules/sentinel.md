@@ -6,3 +6,7 @@
 **Vulnerability:** API key validation across various endpoints (`isApiKeyValid`, `pw-batches`, `sw-proxy`) was using standard string equality (`===` or `!==`). This is susceptible to timing attacks, where an attacker can deduce the API key character-by-character based on the time the comparison takes to return false.
 **Learning:** Standard string equality operators short-circuit on the first mismatched character. This small timing difference can be measured over a network to exploit secrets.
 **Prevention:** Always use a constant-time comparison algorithm, such as `crypto.timingSafeEqual` in Node.js, when comparing secrets like API keys or tokens. A reusable `secureCompare` function was added to `src/lib/api-auth.ts` to enforce this.
+## 2026-06-23 - Remove Hardcoded JWTs in Proxy Configuration
+**Vulnerability:** Hardcoded JWTs for authorization to external APIs were stored in plaintext inside `src/app/api/proxy/route.ts`.
+**Learning:** Committing secrets like JWTs directly into the codebase exposes them to version control, making them vulnerable to leakage.
+**Prevention:** Always use environment variables to inject secrets or API tokens at runtime, keeping them out of source code.
