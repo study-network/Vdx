@@ -34,7 +34,7 @@ const FALLBACK_APP_CONFIGS: Record<string, any> = {
                 "version": "1",
                 "platform": "3",
                 "content-type": "application/json",
-                "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoyNjU4NDc0LCJhcHBfaWQiOiIxNzcwOTgxMzQ3IiwiZGV2aWNlX2lkIjoiYTdjN2JhNzYtNDBjMi00MDFiLTgxN2UtZDUxOWQxZjk3MjdiIiwicGxhdGZvcm0iOiIzIiwidXNlcl90eXBlIjoxLCJpYXQiOjE3NzkxOTM2NDUsImV4cCI6MTc4MTc4NTY0NX0.a4pbndxMe4OugijeqsJwTaF_d3vSYtA0YeNoOz8BBbc"
+                "authorization": process.env.NEXTTOPPERS_JWT ? `Bearer ${process.env.NEXTTOPPERS_JWT}` : ""
             }
         }
     ]
@@ -54,7 +54,7 @@ const FALLBACK_APP_CONFIGS: Record<string, any> = {
                 "platform": "3",
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
                 "content-type": "application/json",
-                "authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjozMjQ1MDMzLCJhcHBfaWQiOiIxNzcyMTAwNjAwIiwiZGV2aWNlX2lkIjoiMmRlNzg3M2YtZGE1Yy00NzVkLThhMTktNGM4NmE3MGIwNDljIiwicGxhdGZvcm0iOiIzIiwidXNlcl90eXBlIjoxLCJpYXQiOjE3NzkzNjI0OTIsImV4cCI6MTc4MTk1NDQ5Mn0.uj_goOROjWL81WKJOmrKTBTL5cONbi5PfIgxMhXCpbU"
+                "authorization": process.env.MISSION_JEET_JWT ? `Bearer ${process.env.MISSION_JEET_JWT}` : ""
             }
         }
     ]
