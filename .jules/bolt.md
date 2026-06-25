@@ -1,0 +1,3 @@
+## 2025-06-25 - Analytics Query & Loop Optimization
+**Learning:** Found that running multiple parallel Supabase queries for the exact same table (e.g. `batches` and `enrollments` data vs count separately) drastically increases network overhead. Furthermore, `.map()` followed by `.forEach()` creates redundant iterations over identical datasets causing heavy CPU/memory load during analytical data fetching.
+**Action:** Consolidate redundant Supabase parallel queries to fetch both row counts and full data simultaneously (e.g., using `select("...", {count: "exact"})` without `head:true`). Replaced array iteration chains in Node.js backend handlers with highly efficient single-pass `for` loops.
