@@ -130,6 +130,12 @@ export async function refreshGlobalPwToken(): Promise<string | null> {
             return null;
         }
 
+        const clientSecret = process.env.PW_CLIENT_SECRET;
+        if (!clientSecret) {
+            console.error('[Upstream] PW_CLIENT_SECRET environment variable is not set. Aborting token refresh.');
+            return null;
+        }
+
         console.log('[Upstream] Attempting global PW token refresh...');
         const response = await fetch('https://api.penpencil.co/v3/oauth/token', {
             method: 'POST',
@@ -146,7 +152,7 @@ export async function refreshGlobalPwToken(): Promise<string | null> {
             },
             body: JSON.stringify({
                 client_id: 'system-admin',
-                client_secret: 'KjPXuAVfC5xbmgreETNMaL7z',
+                client_secret: clientSecret,
                 grant_type: 'refresh_token',
                 refresh_token: refreshToken,
                 organizationId: '5eb393ee95fab7468a79d189'
