@@ -8,7 +8,8 @@ export default function PromotionsPage() {
     const [loading, setLoading] = useState(true);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
-    const [newBanner, setNewBanner] = useState({ image_url: '', link_url: '', sort_order: 0, is_active: true });
+    const [newBanner, setNewBanner] = useState({ image_url: '', link_url: '', sort_order: 0, is_active: true, section_id: 'home' });
+
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Promo Strip State
@@ -58,13 +59,14 @@ export default function PromotionsPage() {
                     image_url: newBanner.image_url,
                     link_url: newBanner.link_url || null,
                     sort_order: Number(newBanner.sort_order),
-                    is_active: newBanner.is_active
+                    is_active: newBanner.is_active,
+                    section_id: newBanner.section_id || 'home',
                 })
             });
             const data = await res.json();
             if (data.success) {
                 setIsAddModalOpen(false);
-                setNewBanner({ image_url: '', link_url: '', sort_order: 0, is_active: true });
+                setNewBanner({ image_url: '', link_url: '', sort_order: 0, is_active: true, section_id: 'home' });
                 fetchBanners();
             } else {
                 alert('Error adding banner: ' + data.error);
@@ -140,6 +142,7 @@ export default function PromotionsPage() {
                         <thead className="bg-white text-slate-500 font-semibold border-b border-slate-200">
                             <tr>
                                 <th className="px-6 py-4">Preview</th>
+                                <th className="px-6 py-4">Section</th>
                                 <th className="px-6 py-4">Order</th>
                                 <th className="px-6 py-4">Link URL</th>
                                 <th className="px-6 py-4">Status</th>
@@ -171,6 +174,15 @@ export default function PromotionsPage() {
                                                     <ImageIcon className="w-6 h-6 text-slate-300" />
                                                 )}
                                             </div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <span className={`px-2 py-1 rounded text-xs font-bold ${
+                                                banner.section_id === 'app_detail'
+                                                    ? 'bg-purple-100 text-purple-700'
+                                                    : 'bg-blue-100 text-blue-700'
+                                            }`}>
+                                                {banner.section_id === 'app_detail' ? 'App Detail' : 'Home'}
+                                            </span>
                                         </td>
                                         <td className="px-6 py-4 font-bold text-slate-900">{banner.sort_order}</td>
                                         <td className="px-6 py-4 truncate max-w-[200px] text-blue-500 hover:underline">
@@ -315,18 +327,27 @@ export default function PromotionsPage() {
                                         onChange={(e) => setNewBanner({ ...newBanner, sort_order: Number(e.target.value) })}
                                     />
                                 </div>
-                                <div className="flex-1 flex flex-col justify-end">
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <input
-                                            type="checkbox"
-                                            id="isActive"
-                                            className="w-4 h-4 rounded text-[#000AC3] focus:ring-[#000AC3]"
-                                            checked={newBanner.is_active}
-                                            onChange={(e) => setNewBanner({ ...newBanner, is_active: e.target.checked })}
-                                        />
-                                        <label htmlFor="isActive" className="text-sm font-semibold text-slate-700">Set as Active</label>
-                                    </div>
+                                <div className="flex-1">
+                                    <label className="block text-sm font-semibold text-slate-700 mb-1">Section <span className="text-red-500">*</span></label>
+                                    <select
+                                        className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#000AC3]"
+                                        value={newBanner.section_id}
+                                        onChange={(e) => setNewBanner({ ...newBanner, section_id: e.target.value })}
+                                    >
+                                        <option value="home">🏠 Home Screen</option>
+                                        <option value="app_detail">📱 App Detail Screen</option>
+                                    </select>
                                 </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    id="isActive"
+                                    className="w-4 h-4 rounded text-[#000AC3] focus:ring-[#000AC3]"
+                                    checked={newBanner.is_active}
+                                    onChange={(e) => setNewBanner({ ...newBanner, is_active: e.target.checked })}
+                                />
+                                <label htmlFor="isActive" className="text-sm font-semibold text-slate-700">Set as Active</label>
                             </div>
 
                             <div className="pt-4 flex gap-3">
