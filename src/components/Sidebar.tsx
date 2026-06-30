@@ -1,8 +1,8 @@
 "use client";
 
-import Link from 'next/link';
-import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Library,
@@ -10,7 +10,6 @@ import {
   CheckSquare,
   Trophy,
   UserCheck,
-  Smartphone,
   Settings,
   ListFilter,
   Bell,
@@ -24,47 +23,47 @@ import {
   Bug,
   Megaphone,
   Users,
-} from 'lucide-react';
+} from "lucide-react";
 
 const navSections = [
   {
-    label: 'Overview',
+    label: "Overview",
     items: [
-      { name: 'Command Center', path: '/', icon: LayoutDashboard },
-      { name: 'Analytics', path: '/analytics', icon: BarChart3 },
+      { name: "Command Center", path: "/", icon: LayoutDashboard },
+      { name: "Analytics", path: "/analytics", icon: BarChart3 },
     ],
   },
   {
-    label: 'Content',
+    label: "Content",
     items: [
-      { name: 'Promotions', path: '/promotions', icon: Megaphone },
-      { name: 'Manage Apps', path: '/apps', icon: Layers },
-      { name: 'Logic Modules', path: '/modules', icon: Puzzle },
-      { name: 'Manage Books', path: '/books', icon: Library },
-      { name: 'Categories', path: '/categories', icon: ListFilter },
-      { name: 'Test Series', path: '/tests', icon: CheckSquare },
+      { name: "Promotions", path: "/promotions", icon: Megaphone },
+      { name: "Manage Apps", path: "/apps", icon: Layers },
+      { name: "Logic Modules", path: "/modules", icon: Puzzle },
+      { name: "Manage Books", path: "/books", icon: Library },
+      { name: "Categories", path: "/categories", icon: ListFilter },
+      { name: "Test Series", path: "/tests", icon: CheckSquare },
     ],
   },
   {
-    label: 'Users',
+    label: "Users",
     items: [
-      { name: 'Top Achievers', path: '/achievers', icon: Trophy },
-      { name: 'User Approvals', path: '/approvals', icon: UserCheck },
-      { name: 'Study Groups', path: '/groups', icon: Users },
-      { name: 'Notifications', path: '/notifications', icon: Bell },
+      { name: "Top Achievers", path: "/achievers", icon: Trophy },
+      { name: "User Approvals", path: "/approvals", icon: UserCheck },
+      { name: "Study Groups", path: "/groups", icon: Users },
+      { name: "Notifications", path: "/notifications", icon: Bell },
     ],
   },
   {
-    label: 'System',
+    label: "System",
     items: [
-      { name: 'API Health', path: '/api-health', icon: Activity },
-      { name: 'API Connector', path: '/api-connector', icon: Plug2 },
-      { name: 'API Gallery', path: '/api-gallery', icon: FolderOpen },
-      { name: 'Crash Reports', path: '/crash-reports', icon: Bug },
-      { name: 'App Manager', path: '/app-version', icon: Rocket },
-      { name: 'Quick Buttons', path: '/quick-buttons', icon: ListFilter },
-      { name: 'Cache Manager', path: '/cache', icon: Database },
-      { name: 'Settings', path: '/settings', icon: Settings },
+      { name: "API Health", path: "/api-health", icon: Activity },
+      { name: "API Connector", path: "/api-connector", icon: Plug2 },
+      { name: "API Gallery", path: "/api-gallery", icon: FolderOpen },
+      { name: "Crash Reports", path: "/crash-reports", icon: Bug },
+      { name: "App Manager", path: "/app-version", icon: Rocket },
+      { name: "Quick Buttons", path: "/quick-buttons", icon: ListFilter },
+      { name: "Cache Manager", path: "/cache", icon: Database },
+      { name: "Settings", path: "/settings", icon: Settings },
     ],
   },
 ];
@@ -85,7 +84,9 @@ export default function Sidebar() {
           priority
           unoptimized
         />
-        <span className="ml-auto text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">ADMIN</span>
+        <span className="ml-auto text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
+          ADMIN
+        </span>
       </div>
 
       {/* Navigation */}
@@ -104,12 +105,17 @@ export default function Sidebar() {
                   <Link
                     key={item.name}
                     href={item.path}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 ${isActive
-                      ? 'bg-[#000AC3] text-white shadow-md shadow-[#000AC3]/20'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                      }`}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000AC3] focus-visible:ring-offset-1 ${
+                      isActive
+                        ? "bg-[#000AC3] text-white shadow-md shadow-[#000AC3]/20"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    }`}
                   >
-                    <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <Icon
+                      aria-hidden="true"
+                      className={`w-4.5 h-4.5 ${isActive ? "text-white" : "text-slate-400"}`}
+                    />
                     <span className="truncate">{item.name}</span>
                   </Link>
                 );
@@ -124,9 +130,13 @@ export default function Sidebar() {
         <div className="bg-slate-50 rounded-lg p-3">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-            <span className="text-xs font-semibold text-slate-600">System Online</span>
+            <span className="text-xs font-semibold text-slate-600">
+              System Online
+            </span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">v1.0.1 · Powered by VidyaX</p>
+          <p className="text-[10px] text-slate-400 mt-1">
+            v1.0.1 · Powered by VidyaX
+          </p>
         </div>
       </div>
     </aside>
