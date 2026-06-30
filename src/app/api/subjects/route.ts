@@ -9,7 +9,7 @@ export async function GET(request: Request) {
             const { searchParams } = new URL(request.url);
             const batchId = searchParams.get('batchId');
 
-            let query = supabaseAdmin.from('subjects').select('*').order('orderIndex', { ascending: true });
+            let query = supabaseAdmin.from('subjects').select('*').order('sortOrder', { ascending: true });
             if (batchId) {
                 query = query.eq('batchId', batchId);
             }

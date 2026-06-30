@@ -102,7 +102,7 @@ export async function GET(request: Request) {
             ? books.filter((b: any) => b['class'] === userClass && b.category !== userCategory).slice(0, 10)
             : [];
 
-        return NextResponse.json({
+        const res = NextResponse.json({
             success: true,
             data: {
                 forYou,
@@ -115,6 +115,8 @@ export async function GET(request: Request) {
                 userCategory,
             },
         });
+        res.headers.set('Cache-Control', 'public, s-maxage=1200, stale-while-revalidate=2400');
+        return res;
     } catch (error: any) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }

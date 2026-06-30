@@ -8,7 +8,9 @@ export async function GET(request: Request) {
         try {
             const { data: achievers, error } = await supabaseAdmin.from('achievers').select('*').order('rank', { ascending: true });
             if (error) throw error;
-            return NextResponse.json({ success: true, count: achievers?.length || 0, data: achievers });
+            const res = NextResponse.json({ success: true, count: achievers?.length || 0, data: achievers });
+            res.headers.set('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+            return res;
         } catch (error: any) {
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }

@@ -37,5 +37,5 @@ export async function GET(request: Request) {
             data: books || [],
             total: books?.length || 0,
         });
-    });
+    }, { requireVxToken: true });
 }

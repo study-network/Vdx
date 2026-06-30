@@ -122,7 +122,7 @@ export async function POST(request: Request) {
                 alreadyStudiedToday,
             },
         });
-    });
+    }, { requireVxToken: true });
 }
 
 // GET — Get user's streak data
@@ -182,5 +182,5 @@ export async function GET(request: Request) {
                 studiedToday,
             },
         });
-    });
+    }, { requireVxToken: true });
 }

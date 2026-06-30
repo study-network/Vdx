@@ -17,7 +17,9 @@ export async function GET(request: Request) {
                 .eq('id', bookId)
                 .single();
             if (error) return handleError(error);
-            return NextResponse.json({ success: true, data: book });
+            const res = NextResponse.json({ success: true, data: book });
+            res.headers.set('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+            return res;
         }
 
         // If requesting admin-only views, check for admin session
@@ -42,7 +44,11 @@ export async function GET(request: Request) {
         const { data: books, error } = await query;
         if (error) throw error;
 
-        return NextResponse.json({ success: true, count: books?.length || 0, data: books });
+        const res = NextResponse.json({ success: true, count: books?.length || 0, data: books });
+        if (statusFilter !== 'all' && statusFilter !== 'pending') {
+            res.headers.set('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+        }
+        return res;
     });
 }
 

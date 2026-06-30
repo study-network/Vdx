@@ -125,7 +125,7 @@ export async function POST(request: Request) {
         } catch (error: any) {
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-    }, { rateConfig: HEAVY_RATE_LIMIT });
+    }, { rateConfig: HEAVY_RATE_LIMIT, requireVxToken: true });
 }
 
 // GET: Check download status
@@ -161,5 +161,5 @@ export async function GET(request: Request) {
                 totalExp,
             },
         });
-    });
+    }, { requireVxToken: true });
 }

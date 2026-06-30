@@ -10,63 +10,65 @@ import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
  * POST /api/book-bookmarks { bookId, userId }        — Toggle bookmark on/off
  */
 
-// GET: Get bookmarks (PUBLIC)
+// GET: Get bookmarks (Secured)
 export async function GET(request: Request) {
-    try {
-        const { searchParams } = new URL(request.url);
-        const userId = sanitizeParam(searchParams.get('userId'));
-        const bookId = sanitizeParam(searchParams.get('bookId'));
+    return securedHandler(request, async () => {
+        try {
+            const { searchParams } = new URL(request.url);
+            const userId = sanitizeParam(searchParams.get('userId'));
+            const bookId = sanitizeParam(searchParams.get('bookId'));
 
-        if (!userId) {
-            return NextResponse.json({ success: false, error: 'userId required' }, { status: 400 });
-        }
+            if (!userId) {
+                return NextResponse.json({ success: false, error: 'userId required' }, { status: 400 });
+            }
 
-        // Check specific book bookmark status
-        if (bookId) {
-            const { data: bookmark } = await supabaseAdmin
+            // Check specific book bookmark status
+            if (bookId) {
+                const { data: bookmark } = await supabaseAdmin
+                    .from('book_bookmarks')
+                    .select('id')
+                    .eq('bookId', bookId)
+                    .eq('userId', userId)
+                    .maybeSingle();
+
+                return NextResponse.json({
+                    success: true,
+                    data: { isBookmarked: !!bookmark },
+                });
+            }
+
+            // Get all bookmarked books for user (with full book details)
+            const { data: bookmarks, error } = await supabaseAdmin
                 .from('book_bookmarks')
-                .select('id')
-                .eq('bookId', bookId)
+                .select('bookId, createdAt')
                 .eq('userId', userId)
-                .maybeSingle();
+                .order('createdAt', { ascending: false });
+
+            if (error) throw error;
+
+            const bookIds = (bookmarks || []).map((b: any) => b.bookId);
+
+            if (bookIds.length === 0) {
+                return NextResponse.json({ success: true, data: [] });
+            }
+
+            // Fetch full book details for all bookmarked books
+            const { data: books, error: booksError } = await supabaseAdmin
+                .from('books')
+                .select('*')
+                .in('id', bookIds)
+                .eq('status', 'approved');
+
+            if (booksError) throw booksError;
 
             return NextResponse.json({
                 success: true,
-                data: { isBookmarked: !!bookmark },
+                data: books || [],
             });
+        } catch (error: any) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-
-        // Get all bookmarked books for user (with full book details)
-        const { data: bookmarks, error } = await supabaseAdmin
-            .from('book_bookmarks')
-            .select('bookId, createdAt')
-            .eq('userId', userId)
-            .order('createdAt', { ascending: false });
-
-        if (error) throw error;
-
-        const bookIds = (bookmarks || []).map((b: any) => b.bookId);
-
-        if (bookIds.length === 0) {
-            return NextResponse.json({ success: true, data: [] });
-        }
-
-        // Fetch full book details for all bookmarked books
-        const { data: books, error: booksError } = await supabaseAdmin
-            .from('books')
-            .select('*')
-            .in('id', bookIds)
-            .eq('status', 'approved');
-
-        if (booksError) throw booksError;
-
-        return NextResponse.json({
-            success: true,
-            data: books || [],
-        });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
+    }, { requireVxToken: true });
 }
 
 // POST: Toggle bookmark (Secured)
@@ -108,5 +110,5 @@ export async function POST(request: Request) {
         } catch (error: any) {
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-    }, { rateConfig: HEAVY_RATE_LIMIT });
+    }, { rateConfig: HEAVY_RATE_LIMIT, requireVxToken: true });
 }

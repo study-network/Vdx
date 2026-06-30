@@ -136,5 +136,5 @@ export async function POST(request: Request) {
                 totalXp: updatedTotalXp,
             }
         });
-    });
+    }, { requireVxToken: true });
 }

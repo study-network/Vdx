@@ -8,7 +8,7 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url);
         const subjectId = searchParams.get('subjectId');
 
-        let query = supabaseAdmin.from('chapters').select('*').order('orderIndex', { ascending: true });
+        let query = supabaseAdmin.from('chapters').select('*').order('sortOrder', { ascending: true });
         if (subjectId) {
             query = query.eq('subjectId', subjectId);
         }

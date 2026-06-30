@@ -60,6 +60,17 @@ const FALLBACK_APP_CONFIGS: Record<string, any> = {
     ]
 }
 };
+function proxyResponse(body: any, routeKey: string, init?: ResponseInit) {
+    const res = NextResponse.json(body, init);
+    if (body && body.success === true) {
+        const cacheControl = (routeKey === 'subjects' || routeKey === 'chapters' || routeKey === 'chapterDetails')
+            ? 'public, s-maxage=600, stale-while-revalidate=1200'
+            : 'public, s-maxage=300, stale-while-revalidate=600';
+        res.headers.set('Cache-Control', cacheControl);
+    }
+    return res;
+}
+
 function isNextToppersPlatform(appId: string): boolean {
     return NEXTTOPPERS_PLATFORM_APPS.has(appId);
 }
@@ -157,7 +168,7 @@ export async function GET(request: Request) {
                 } catch (e) {
                     // Fail-safe
                 }
-                return NextResponse.json({ success: true, data: swCached, source: 'cache', routeKey });
+                return proxyResponse({ success: true, data: swCached, source: 'cache', routeKey }, routeKey);
             }
 
             try {
@@ -296,12 +307,12 @@ export async function GET(request: Request) {
                 }
 
                 void setCachedResponse(cacheKey, `sw:batch-contents:${batchId}`, resultData);
-                return NextResponse.json({ success: true, data: resultData, source: 'external', routeKey });
+                return proxyResponse({ success: true, data: resultData, source: 'external', routeKey }, routeKey);
 
             } catch (swErr: any) {
                 console.error('[proxy] SW early-exit failed:', swErr.message);
                 const cached = await getCachedResponse(cacheKey);
-                if (cached) return NextResponse.json({ success: true, data: cached, source: 'cache', routeKey });
+                if (cached) return proxyResponse({ success: true, data: cached, source: 'cache', routeKey }, routeKey);
                 return NextResponse.json({ success: false, error: `SW fetch failed: ${swErr.message}` }, { status: 502 });
             }
         }
@@ -337,7 +348,7 @@ export async function GET(request: Request) {
         let resolvedUrl = route.url;
 
         if (resolvedUrl === 'mock://empty-array') {
-            return NextResponse.json({ success: true, data: [], source: 'mock', routeKey });
+            return proxyResponse({ success: true, data: [], source: 'mock', routeKey }, routeKey);
         }
 
         // Auto-rewrite old upstream URLs to the currently configured one
@@ -428,7 +439,7 @@ export async function GET(request: Request) {
                 console.warn(`[proxy] Non-JSON response from ${resolvedUrl} — likely promo. Serving cache.`);
                 const cached = await getCachedResponse(cacheKey);
                 if (cached) {
-                    return NextResponse.json({ success: true, data: cached, source: 'cache', reason: 'promo_detected', routeKey });
+                    return proxyResponse({ success: true, data: cached, source: 'cache', reason: 'promo_detected', routeKey }, routeKey);
                 }
                 return NextResponse.json({ success: false, error: 'Upstream returned non-JSON (promo detected) and no cache available' }, { status: 502 });
             }
@@ -437,7 +448,7 @@ export async function GET(request: Request) {
                 console.warn(`[proxy] Upstream returned ${externalRes.status} — serving cache.`);
                 const cached = await getCachedResponse(cacheKey);
                 if (cached) {
-                    return NextResponse.json({ success: true, data: cached, source: 'cache', reason: 'upstream_error', routeKey });
+                    return proxyResponse({ success: true, data: cached, source: 'cache', reason: 'upstream_error', routeKey }, routeKey);
                 }
                 const errorText = await externalRes.text();
                 const response: any = {
@@ -754,16 +765,16 @@ export async function GET(request: Request) {
             // ── Cache the successful response (fire and forget) ──
             setCachedResponse(cacheKey, resolvedUrl, extractedData);
 
-            return NextResponse.json({ success: true, data: extractedData, source: 'external', routeKey });
+            return proxyResponse({ success: true, data: extractedData, source: 'external', routeKey }, routeKey);
 
         } catch (fetchError: any) {
             // ── Upstream failed — try cache fallback ──
             console.error(`[proxy] Upstream fetch failed: ${fetchError.message}. Attempting cache fallback.`);
             const cached = await getCachedResponse(cacheKey);
             if (cached) {
-                return NextResponse.json({ success: true, data: cached, source: 'cache', reason: 'upstream_down', routeKey });
+                return proxyResponse({ success: true, data: cached, source: 'cache', reason: 'upstream_down', routeKey }, routeKey);
             }
             return NextResponse.json({ success: false, error: `Upstream failed: ${fetchError.message}` }, { status: 502 });
         }
-    });
+    }, { requireVxToken: true });
 }

@@ -7,7 +7,9 @@ export async function GET(request: Request) {
     try {
         const { data: buttons, error } = await supabaseAdmin.from('quick_buttons').select('*').order('createdAt', { ascending: true });
         if (error) throw error;
-        return NextResponse.json({ success: true, count: buttons?.length || 0, data: buttons });
+        const res = NextResponse.json({ success: true, count: buttons?.length || 0, data: buttons });
+        res.headers.set('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+        return res;
     } catch (error: any) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }

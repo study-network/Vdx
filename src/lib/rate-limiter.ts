@@ -45,6 +45,11 @@ export interface RateLimitResult {
  * Falls back to IP-only for unauthenticated requests (which should be rare).
  */
 export function getRateLimitIdentifier(request: Request): string {
+  const vxId = request.headers.get('x-vx-id');
+  if (vxId) {
+    return `user:${vxId}`;
+  }
+
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     || request.headers.get('x-real-ip')
     || 'unknown';

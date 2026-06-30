@@ -9,7 +9,14 @@ export async function GET(_request: Request) {
         const { data: apps, error } = await supabaseAdmin.from('apps').select('*').order('createdAt', { ascending: false });
         if (error) throw error;
 
-        return NextResponse.json({ success: true, count: apps?.length || 0, data: apps });
+        return NextResponse.json(
+            { success: true, count: apps?.length || 0, data: apps },
+            {
+                headers: {
+                    'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600',
+                },
+            }
+        );
     } catch (error: unknown) {
         return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
     }

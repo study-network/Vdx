@@ -37,5 +37,5 @@ export async function PUT(request: Request) {
             console.error('[API Profile] Error:', error);
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-    }, { rateConfig: AUTH_RATE_LIMIT });
+    }, { rateConfig: AUTH_RATE_LIMIT, requireVxToken: true });
 }

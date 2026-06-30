@@ -13,7 +13,9 @@ export async function GET() {
             config[row.key] = row.value;
         }
 
-        return NextResponse.json({ success: true, data: config });
+        const res = NextResponse.json({ success: true, data: config });
+        res.headers.set('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=1200');
+        return res;
     } catch (error: any) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }

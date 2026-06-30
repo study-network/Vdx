@@ -9,28 +9,30 @@ import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
  * POST /api/book-reviews { bookId, userId, rating, review, userName } — Submit review (Secured)
  */
 
-// GET: Fetch reviews for a book (PUBLIC)
+// GET: Fetch reviews for a book (Secured)
 export async function GET(request: Request) {
-    try {
-        const { searchParams } = new URL(request.url);
-        const bookId = sanitizeParam(searchParams.get('bookId'));
+    return securedHandler(request, async () => {
+        try {
+            const { searchParams } = new URL(request.url);
+            const bookId = sanitizeParam(searchParams.get('bookId'));
 
-        if (!bookId) {
-            return NextResponse.json({ success: false, error: 'bookId required' }, { status: 400 });
+            if (!bookId) {
+                return NextResponse.json({ success: false, error: 'bookId required' }, { status: 400 });
+            }
+
+            const { data: reviews, error } = await supabaseAdmin
+                .from('book_reviews')
+                .select('*')
+                .eq('bookId', bookId)
+                .order('createdAt', { ascending: false });
+
+            if (error) throw error;
+
+            return NextResponse.json({ success: true, data: reviews || [] });
+        } catch (error: any) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-
-        const { data: reviews, error } = await supabaseAdmin
-            .from('book_reviews')
-            .select('*')
-            .eq('bookId', bookId)
-            .order('createdAt', { ascending: false });
-
-        if (error) throw error;
-
-        return NextResponse.json({ success: true, data: reviews || [] });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
+    }, { requireVxToken: true });
 }
 
 // POST: Submit a review (Secured)
@@ -88,5 +90,5 @@ export async function POST(request: Request) {
         } catch (error: any) {
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-    }, { rateConfig: HEAVY_RATE_LIMIT });
+    }, { rateConfig: HEAVY_RATE_LIMIT, requireVxToken: true });
 }

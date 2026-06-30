@@ -33,7 +33,11 @@ export async function GET(request: Request) {
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
 
-        return NextResponse.json({ success: true, data: data || [] });
+        const res = NextResponse.json({ success: true, data: data || [] });
+        if (!showAll) {
+            res.headers.set('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+        }
+        return res;
     });
 }
 

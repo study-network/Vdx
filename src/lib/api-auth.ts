@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { checkRateLimit, getRateLimitIdentifier, API_RATE_LIMIT } from './rate-limiter';
+import { supabaseAdmin } from './supabase-admin';
 
 const API_KEY = process.env.API_SECRET_KEY || '';
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -119,8 +120,8 @@ export function sanitizeParam(value: string | null): string {
  */
 export async function securedHandler(
   request: Request,
-  handler: () => Promise<NextResponse>,
-  options: { rateConfig?: typeof API_RATE_LIMIT; adminOnly?: boolean } = {}
+  handler: (user?: any) => Promise<NextResponse>,
+  options: { rateConfig?: typeof API_RATE_LIMIT; adminOnly?: boolean; requireVxToken?: boolean } = {}
 ): Promise<NextResponse> {
   // 1. Rate limit
   const rateLimitError = applyRateLimit(request, options.rateConfig);
@@ -141,9 +142,51 @@ export async function securedHandler(
     );
   }
 
-  // 3. Run handler
+  let dbUser: any = null;
+
+  // 3. Optional VX Token Validation
+  if (options.requireVxToken && !hasValidAdminSession) {
+    const vxId = request.headers.get('x-vx-id');
+    if (!vxId) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. VX Token (x-vx-id) is required.' },
+        { status: 401 }
+      );
+    }
+
+    try {
+      const { data: user, error } = await supabaseAdmin
+        .from('users')
+        .select('*')
+        .eq('vx_token', vxId)
+        .maybeSingle();
+
+      if (error || !user) {
+        return NextResponse.json(
+          { success: false, error: 'Unauthorized. Invalid VX Token.' },
+          { status: 401 }
+        );
+      }
+
+      if (user.status === 'banned') {
+        return NextResponse.json(
+          { success: false, error: 'Suspended. Your account has been suspended/banned.' },
+          { status: 403 }
+        );
+      }
+
+      dbUser = user;
+    } catch (err: any) {
+      return NextResponse.json(
+        { success: false, error: 'Authorization check failed.' },
+        { status: 500 }
+      );
+    }
+  }
+
+  // 4. Run handler
   try {
-    return await handler();
+    return await handler(dbUser);
   } catch (error: any) {
     return handleError(error);
   }

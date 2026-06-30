@@ -9,45 +9,47 @@ import { HEAVY_RATE_LIMIT } from '@/lib/rate-limiter';
  * POST /api/book-likes { bookId, userId, type } — Toggle like/dislike
  */
 
-// GET: Get like status for a book (PUBLIC)
+// GET: Get like status for a book (Secured)
 export async function GET(request: Request) {
-    try {
-        const { searchParams } = new URL(request.url);
-        const bookId = sanitizeParam(searchParams.get('bookId'));
-        const userId = sanitizeParam(searchParams.get('userId'));
+    return securedHandler(request, async () => {
+        try {
+            const { searchParams } = new URL(request.url);
+            const bookId = sanitizeParam(searchParams.get('bookId'));
+            const userId = sanitizeParam(searchParams.get('userId'));
 
-        if (!bookId) {
-            return NextResponse.json({ success: false, error: 'bookId required' }, { status: 400 });
-        }
+            if (!bookId) {
+                return NextResponse.json({ success: false, error: 'bookId required' }, { status: 400 });
+            }
 
-        // Get aggregate counts
-        const { data: likes } = await supabaseAdmin
-            .from('book_likes')
-            .select('type')
-            .eq('bookId', bookId);
-
-        const likeCount = (likes || []).filter((l: any) => l.type === 'like').length;
-        const dislikeCount = (likes || []).filter((l: any) => l.type === 'dislike').length;
-
-        // Get user's own like status
-        let userLikeType: string | null = null;
-        if (userId) {
-            const { data: userLike } = await supabaseAdmin
+            // Get aggregate counts
+            const { data: likes } = await supabaseAdmin
                 .from('book_likes')
                 .select('type')
-                .eq('bookId', bookId)
-                .eq('userId', userId)
-                .maybeSingle();
-            userLikeType = userLike?.type || null;
-        }
+                .eq('bookId', bookId);
 
-        return NextResponse.json({
-            success: true,
-            data: { likeCount, dislikeCount, userLikeType },
-        });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
+            const likeCount = (likes || []).filter((l: any) => l.type === 'like').length;
+            const dislikeCount = (likes || []).filter((l: any) => l.type === 'dislike').length;
+
+            // Get user's own like status
+            let userLikeType: string | null = null;
+            if (userId) {
+                const { data: userLike } = await supabaseAdmin
+                    .from('book_likes')
+                    .select('type')
+                    .eq('bookId', bookId)
+                    .eq('userId', userId)
+                    .maybeSingle();
+                userLikeType = userLike?.type || null;
+            }
+
+            return NextResponse.json({
+                success: true,
+                data: { likeCount, dislikeCount, userLikeType },
+            });
+        } catch (error: any) {
+            return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        }
+    }, { requireVxToken: true });
 }
 
 // POST: Toggle like/dislike (Secured)
@@ -108,5 +110,5 @@ export async function POST(request: Request) {
         } catch (error: any) {
             return NextResponse.json({ success: false, error: error.message }, { status: 500 });
         }
-    }, { rateConfig: HEAVY_RATE_LIMIT });
+    }, { rateConfig: HEAVY_RATE_LIMIT, requireVxToken: true });
 }

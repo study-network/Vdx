@@ -7,7 +7,10 @@ export async function GET(request: Request) {
     return securedHandler(request, async () => {
         const { data: tests, error } = await supabaseAdmin.from('tests').select('*').order('createdAt', { ascending: false });
         if (error) throw error;
-        return NextResponse.json({ success: true, count: tests?.length || 0, data: tests });
+        
+        const res = NextResponse.json({ success: true, count: tests?.length || 0, data: tests });
+        res.headers.set('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=3600');
+        return res;
     });
 }
 
