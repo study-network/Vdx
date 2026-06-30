@@ -4,3 +4,6 @@
 ## 2026-05-30 - Component Accessibility Polishing
 **Learning:** Found multiple common interaction components (search, notifications, logout) in the main Header that lacked proper aria-labels and keyboard focus indicators, relying purely on visual cues and titles which are insufficient for screen readers and keyboard navigation.
 **Action:** Always add explicit aria-label attributes to input fields and icon-only buttons, set aria-hidden on decorative Lucide icons to avoid redundant screen reader announcements, and implement focus-visible styles for keyboard accessibility without relying solely on default browser outlines.
+## 2024-06-30 - Dynamic aria-current and focus styles on Navigation Links
+**Learning:** Screen readers and keyboard users rely heavily on explicit structural hints (like aria-current="page" and focus-visible rings) for sidebar navigation, which standard Link styling lacks.
+**Action:** Always dynamically bind aria-current="page" to active navigation links and explicitly define focus-visible rings for better a11y.
