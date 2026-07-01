@@ -1,0 +1,3 @@
+## 2024-05-24 - Pre-computing invariants in array filtering
+**Learning:** In Next.js API routes that handle large static datasets (like searching through 10,000+ cached PW batches), performing string splitting and filtering inside the main `.filter()` callback forces Node.js to redundantly re-parse the query for every single item. This causes an O(N) operation to run inside an O(N) loop, significantly impacting CPU performance and memory allocation.
+**Action:** Always pre-compute invariant variables (like parsed search terms) outside of array loops and pass the pre-computed data structure into the filter function.
