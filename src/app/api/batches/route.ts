@@ -13,14 +13,15 @@ const PW_ALL_BATCHES = pwBatchesData as Array<Record<string, any>>;
 const PW_TOTAL = PW_ALL_BATCHES.length;
 const PW_PAGE_SIZE = 20;
 
-function matchesPWBatch(batch: Record<string, any>, q: string): boolean {
+// ⚡ Bolt Optimization: Accept pre-computed terms array instead of raw query string
+// This avoids redundant string splitting and filtering on every single batch (O(N) vs O(1))
+function matchesPWBatch(batch: Record<string, any>, terms: string[]): boolean {
     const name = (batch.batchName ?? '').toLowerCase();
     const by = (batch.byName ?? '').toLowerCase();
     const lang = (batch.language ?? '').toLowerCase();
     const classInfo = (batch.class ?? batch.classInfo ?? batch.className ?? '').toLowerCase();
     
     const combined = `${name} ${by} ${lang} ${classInfo}`;
-    const terms = q.split(/\s+/).filter(t => t.trim().length > 0);
     
     return terms.every(t => combined.includes(t));
 }
@@ -52,8 +53,10 @@ export async function GET(request: Request) {
                 const isAll = reqLimit?.toLowerCase() === 'all';
                 const limit = isAll ? Infinity : Math.max(1, parseInt(reqLimit ?? String(PW_PAGE_SIZE), 10) || PW_PAGE_SIZE);
 
-                const filtered = search
-                    ? PW_ALL_BATCHES.filter((b) => matchesPWBatch(b, search))
+                // ⚡ Bolt Optimization: Pre-compute search terms outside the O(10k) filter loop
+                const searchTerms = search ? search.split(/\s+/).filter((t: string) => t.trim().length > 0) : [];
+                const filtered = searchTerms.length > 0
+                    ? PW_ALL_BATCHES.filter((b) => matchesPWBatch(b, searchTerms))
                     : PW_ALL_BATCHES;
 
                 const total = filtered.length;
