@@ -4,3 +4,6 @@
 ## 2026-05-30 - Component Accessibility Polishing
 **Learning:** Found multiple common interaction components (search, notifications, logout) in the main Header that lacked proper aria-labels and keyboard focus indicators, relying purely on visual cues and titles which are insufficient for screen readers and keyboard navigation.
 **Action:** Always add explicit aria-label attributes to input fields and icon-only buttons, set aria-hidden on decorative Lucide icons to avoid redundant screen reader announcements, and implement focus-visible styles for keyboard accessibility without relying solely on default browser outlines.
+## 2024-10-24 - Dynamic Aria-Current & Focus States for Sidebar Links
+**Learning:** Applying `aria-current="page"` dynamically based on the active route significantly improves screen reader navigation by explicitly announcing the current context, while distinct `focus-visible` styles are essential for keyboard navigation accessibility without compromising mouse-based interactions.
+**Action:** Always bind `aria-current` dynamically to navigation links and enforce strong `focus-visible` indicators for all interactive sidebar components.
