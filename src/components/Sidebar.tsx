@@ -104,12 +104,13 @@ export default function Sidebar() {
                   <Link
                     key={item.name}
                     href={item.path}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 ${isActive
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000AC3] focus-visible:ring-offset-1 ${isActive
                       ? 'bg-[#000AC3] text-white shadow-md shadow-[#000AC3]/20'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                       }`}
                   >
-                    <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                    <Icon aria-hidden="true" className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                     <span className="truncate">{item.name}</span>
                   </Link>
                 );
