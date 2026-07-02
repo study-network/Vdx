@@ -2,9 +2,10 @@ export const maxDuration = 15;
 import { NextResponse } from 'next/server';
 import { secureCompare } from '@/lib/api-auth';
 
-// Allowed CDN hostnames for Next Toppers video content
+// Allowed CDN hostnames for Next Toppers video + PDF content
 const NT_ALLOWED_HOSTS = [
-    'dbil3go8szhu6.cloudfront.net',
+    'dbil3go8szhu6.cloudfront.net',   // HLS video CDN
+    'dylnd2lqy6eys.cloudfront.net',   // PDF / thumbnail CDN
     'cloudfront.net',
     'd1t9t8dldo3oi1.cloudfront.net',
     'd2xyixnyb3fhbg.cloudfront.net',

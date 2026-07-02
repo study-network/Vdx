@@ -767,15 +767,25 @@ export async function GET(request: Request) {
             }
 
             // Handle Next Toppers contentDetails (notes/PDF)
+            // iownprince5 worker wraps PDF data in decryptedData: { file_url, file_type: 1, ... }
             if (isNextToppersPlatform(appId) && routeKey === 'contentDetails' && extractedData) {
-                const fileUrl = extractedData.file_url || extractedData.url || '';
+                // Same nested format as videoDetails — decryptedData is the actual payload
+                const innerData = extractedData.decryptedData || extractedData;
+                const fileUrl = innerData.file_url || innerData.url || extractedData.file_url || extractedData.url || '';
+
+                if (!fileUrl) {
+                    console.error('[proxy] NT contentDetails: no file_url found in response', JSON.stringify(extractedData).substring(0, 500));
+                    return NextResponse.json({ success: false, error: 'No PDF URL in NT content response' }, { status: 502 });
+                }
+
                 extractedData = {
-                    ...extractedData,
                     // Normalize for Flutter PDF viewer
                     pdfUrl: fileUrl,
                     url: fileUrl,
                     file_url: fileUrl,
-                    title: extractedData.title || '',
+                    title: innerData.title || extractedData.title || '',
+                    file_type: innerData.file_type || extractedData.file_type || 1,
+                    duration: innerData.duration || '0',
                 };
             }
 
