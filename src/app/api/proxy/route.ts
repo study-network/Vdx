@@ -734,18 +734,35 @@ export async function GET(request: Request) {
 
             // Handle Next Toppers video details mapping
             if (isNextToppersPlatform(appId) && routeKey === 'videoDetails' && extractedData) {
-                const fileUrl = extractedData.file_url || extractedData.url || '';
-                const isDrm = extractedData.is_drm === 1;
-                
-                // Construct format expected by Flutter VideoService
+                // iownprince5 worker wraps data in decryptedData: { file_url, is_drm, ... }
+                // course.nexttoppers.com direct API puts data flat at root level
+                const innerData = extractedData.decryptedData || extractedData;
+                const fileUrl = innerData.file_url || innerData.url || extractedData.file_url || extractedData.url || '';
+                const isDrm = (innerData.is_drm === 1) || (extractedData.is_drm === 1);
+
+                if (!fileUrl) {
+                    console.error('[proxy] NT videoDetails: no file_url found in response', JSON.stringify(extractedData).substring(0, 500));
+                    return NextResponse.json({ success: false, error: 'No video URL in NT content response' }, { status: 502 });
+                }
+
+                // Proxy the CloudFront/CDN URL through our server to bypass hotlink protection
+                // CloudFront URLs require proper Referer/Origin headers that ExoPlayer cannot set natively
+                const reqOrigin = new URL(request.url).origin;
+                const apiKey = process.env.API_SECRET_KEY || '';
+                const proxiedHlsUrl = fileUrl.includes('cloudfront.net') || fileUrl.includes('m3u8')
+                    ? `${reqOrigin}/api/nt-proxy?url=${encodeURIComponent(fileUrl)}&key=${encodeURIComponent(apiKey)}`
+                    : fileUrl;
+
+                // Construct format expected by Flutter VideoService._parseResponse():
+                // data.hls.url → HLS m3u8,  data.dash.url → empty for non-DRM
                 extractedData = {
-                    hls: { url: fileUrl },
-                    dash: { url: isDrm ? fileUrl : '', drmDetails: { keys: [] } },
-                    // Also expose raw fields for fallback
+                    hls: { url: proxiedHlsUrl },
+                    dash: { url: isDrm ? proxiedHlsUrl : '', drmDetails: { keys: [] } },
+                    // Raw fields for debugging and fallback
                     file_url: fileUrl,
-                    title: extractedData.title || '',
-                    duration: extractedData.duration || '0',
-                    file_type: extractedData.file_type || 2,
+                    title: innerData.title || extractedData.title || '',
+                    duration: innerData.duration || extractedData.duration || '0',
+                    file_type: innerData.file_type || extractedData.file_type || 2,
                 };
             }
 
