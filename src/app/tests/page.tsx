@@ -160,9 +160,9 @@ export default function TestSeriesPage() {
                                             </td>
                                             <td className="px-6 py-4 text-right">
                                                 <div className="flex items-center justify-end gap-3 text-slate-400">
-                                                    <button className="hover:text-[#000AC3] transition-colors" title="View Analytics"><BarChart2 className="w-4 h-4" /></button>
-                                                    <button onClick={() => openEditModal(test)} className="hover:text-[#000AC3] transition-colors" title="Edit"><Edit2 className="w-4 h-4" /></button>
-                                                    <button onClick={() => handleDelete(test.id, test.title)} className="hover:text-red-500 transition-colors" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                                                    <button aria-label="View Analytics" className="hover:text-[#000AC3] transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#000AC3] rounded-md outline-none" title="View Analytics"><BarChart2 className="w-4 h-4" aria-hidden="true" /></button>
+                                                    <button aria-label="Edit" onClick={() => openEditModal(test)} className="hover:text-[#000AC3] transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#000AC3] rounded-md outline-none" title="Edit"><Edit2 className="w-4 h-4" aria-hidden="true" /></button>
+                                                    <button aria-label="Delete" onClick={() => handleDelete(test.id, test.title)} className="hover:text-red-500 transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-red-500 rounded-md outline-none" title="Delete"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
                                                 </div>
                                             </td>
                                         </tr>
