@@ -13,16 +13,25 @@ const PW_ALL_BATCHES = pwBatchesData as Array<Record<string, any>>;
 const PW_TOTAL = PW_ALL_BATCHES.length;
 const PW_PAGE_SIZE = 20;
 
-function matchesPWBatch(batch: Record<string, any>, q: string): boolean {
-    const name = (batch.batchName ?? '').toLowerCase();
-    const by = (batch.byName ?? '').toLowerCase();
-    const lang = (batch.language ?? '').toLowerCase();
-    const classInfo = (batch.class ?? batch.classInfo ?? batch.className ?? '').toLowerCase();
-    
-    const combined = `${name} ${by} ${lang} ${classInfo}`;
-    const terms = q.split(/\s+/).filter(t => t.trim().length > 0);
-    
-    return terms.every(t => combined.includes(t));
+function matchesPWBatch(batch: Record<string, any>, terms: string[]): boolean {
+    for (let i = 0; i < terms.length; i++) {
+        const t = terms[i];
+
+        const name = batch.batchName;
+        if (name && name.toLowerCase().includes(t)) continue;
+
+        const by = batch.byName;
+        if (by && by.toLowerCase().includes(t)) continue;
+
+        const lang = batch.language;
+        if (lang && lang.toLowerCase().includes(t)) continue;
+
+        const classInfo = batch.class || batch.classInfo || batch.className;
+        if (classInfo && classInfo.toLowerCase().includes(t)) continue;
+
+        return false;
+    }
+    return true;
 }
 
 // GET: Fetch batches - either from our DB or proxied from an external API
@@ -52,9 +61,11 @@ export async function GET(request: Request) {
                 const isAll = reqLimit?.toLowerCase() === 'all';
                 const limit = isAll ? Infinity : Math.max(1, parseInt(reqLimit ?? String(PW_PAGE_SIZE), 10) || PW_PAGE_SIZE);
 
-                const filtered = search
-                    ? PW_ALL_BATCHES.filter((b) => matchesPWBatch(b, search))
-                    : PW_ALL_BATCHES;
+                let filtered = PW_ALL_BATCHES;
+                if (search) {
+                    const terms = search.split(/\s+/).filter(t => t.trim().length > 0);
+                    filtered = PW_ALL_BATCHES.filter((b) => matchesPWBatch(b, terms));
+                }
 
                 const total = filtered.length;
                 const start = isAll ? 0 : (page - 1) * limit;
@@ -224,11 +235,21 @@ export async function GET(request: Request) {
                     if (reqSearch && reqSearch.trim() !== '' && routeConfig?.key !== 'searchBatches') {
                         const terms = reqSearch.toLowerCase().split(/\s+/).filter(t => t.trim().length > 0);
                         allBatches = allBatches.filter((b: any) => {
-                            const title = (b.batchName || b.batch_name || b.name || b.title || b.courseName || '').toLowerCase();
-                            const instructor = (b.byName || b.instructorName || b.instructor || b.teacher || b.teacherName || b.facultyName || '').toLowerCase();
-                            const classInfo = (b.class || b.classInfo || b.className || '').toLowerCase();
-                            const combined = `${title} ${instructor} ${classInfo}`;
-                            return terms.every(t => combined.includes(t));
+                            for (let i = 0; i < terms.length; i++) {
+                                const t = terms[i];
+
+                                const title = b.batchName || b.batch_name || b.name || b.title || b.courseName;
+                                if (title && String(title).toLowerCase().includes(t)) continue;
+
+                                const instructor = b.byName || b.instructorName || b.instructor || b.teacher || b.teacherName || b.facultyName;
+                                if (instructor && String(instructor).toLowerCase().includes(t)) continue;
+
+                                const classInfo = b.class || b.classInfo || b.className;
+                                if (classInfo && String(classInfo).toLowerCase().includes(t)) continue;
+
+                                return false;
+                            }
+                            return true;
                         });
                     }
 
