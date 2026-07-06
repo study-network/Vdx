@@ -1,5 +1,4 @@
 export const maxDuration = 10;
-import { NextResponse } from 'next/server';
 import { secureCompare } from '@/lib/api-auth';
 
 const SW_ALLOWED_HOSTS = [
@@ -42,7 +41,7 @@ export async function GET(request: Request) {
 
     // Auth check
     const expectedKey = process.env.API_SECRET_KEY || '';
-    if (expectedKey && !secureCompare(apiKey, expectedKey)) {
+    if (!expectedKey || !secureCompare(apiKey, expectedKey)) {
         return new Response('Unauthorized', { status: 401 });
     }
 
@@ -109,9 +108,10 @@ export async function GET(request: Request) {
             },
         });
 
-    } catch (err: any) {
-        console.error('[sw-proxy] Fetch error:', err.message, 'url:', targetUrl);
-        return new Response(err.message, { status: 502 });
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Unknown error';
+        console.error('[sw-proxy] Fetch error:', message, 'url:', targetUrl);
+        return new Response(message, { status: 502 });
     }
 }
 

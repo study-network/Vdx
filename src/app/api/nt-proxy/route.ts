@@ -1,5 +1,4 @@
 export const maxDuration = 15;
-import { NextResponse } from 'next/server';
 import { secureCompare } from '@/lib/api-auth';
 
 // Allowed CDN hostnames for Next Toppers video + PDF content
@@ -46,7 +45,7 @@ export async function GET(request: Request) {
 
     // Auth check
     const expectedKey = process.env.API_SECRET_KEY || '';
-    if (expectedKey && !secureCompare(apiKey, expectedKey)) {
+    if (!expectedKey || !secureCompare(apiKey, expectedKey)) {
         return new Response('Unauthorized', { status: 401 });
     }
 
@@ -113,9 +112,10 @@ export async function GET(request: Request) {
             },
         });
 
-    } catch (err: any) {
-        console.error('[nt-proxy] Fetch error:', err.message, 'url:', targetUrl);
-        return new Response(err.message, { status: 502 });
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Unknown error';
+        console.error('[nt-proxy] Fetch error:', message, 'url:', targetUrl);
+        return new Response(message, { status: 502 });
     }
 }
 
