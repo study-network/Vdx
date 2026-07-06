@@ -13,45 +13,49 @@ export async function GET(request: Request) {
                 return NextResponse.json({ success: false, error: 'appId is required' }, { status: 400 });
             }
 
-            // Run independent queries in parallel to reduce latency
+            // ⚡ Bolt: Optimize by combining queries targeting the same tables
             const [
-                { count: batchCount },
-                { count: enrollmentCount },
-                { data: uniqueUsers },
-                { data: enrollments },
-                { data: recentEnrollments },
-                { data: batches }
+                { data: batches, count: batchCount },
+                { data: enrollments, count: enrollmentCount },
+                { data: recentEnrollments }
             ] = await Promise.all([
-                supabaseAdmin.from('batches').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('*', { count: 'exact', head: true }).eq('appId', appId),
-                supabaseAdmin.from('enrollments').select('userId').eq('appId', appId),
+                supabaseAdmin.from('batches').select('id', { count: 'exact' }).eq('appId', appId),
                 supabaseAdmin.from('enrollments').select(`
+                    userId,
                     batchId,
                     batch:batches (title, status)
-                `).eq('appId', appId),
+                `, { count: 'exact' }).eq('appId', appId),
                 supabaseAdmin.from('enrollments').select(`
                     userId,
                     enrolledAt,
                     batch:batches (title)
-                `).eq('appId', appId).order('enrolledAt', { ascending: false }).limit(10),
-                supabaseAdmin.from('batches').select('id').eq('appId', appId)
+                `).eq('appId', appId).order('enrolledAt', { ascending: false }).limit(10)
             ]);
 
-            const uniqueUserCount = new Set((uniqueUsers || []).map((u: { userId: string }) => u.userId)).size;
-
+            // ⚡ Bolt: Use a single-pass loop to calculate unique users and batch enrollments
+            const uniqueUsersSet = new Set<string>();
             const batchEnrollmentMap: Record<string, { title: string; status: string; count: number }> = {};
-            (enrollments || []).forEach((eObj: unknown) => {
-                const e = eObj as { batchId: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
-                const bId = e.batchId;
-                if (!batchEnrollmentMap[bId]) {
-                    batchEnrollmentMap[bId] = {
-                        title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
-                        status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
-                        count: 0,
-                    };
+
+            if (enrollments) {
+                for (let i = 0; i < enrollments.length; i++) {
+                    const e = enrollments[i] as { userId?: string; batchId?: string; batch?: { title?: string; status?: string } | { title?: string; status?: string }[] };
+                    if (e.userId) uniqueUsersSet.add(e.userId);
+
+                    const bId = e.batchId;
+                    if (bId) {
+                        if (!batchEnrollmentMap[bId]) {
+                            batchEnrollmentMap[bId] = {
+                                title: (Array.isArray(e.batch) ? e.batch[0]?.title : e.batch?.title) || 'Unknown',
+                                status: (Array.isArray(e.batch) ? e.batch[0]?.status : e.batch?.status) || 'DRAFT',
+                                count: 0,
+                            };
+                        }
+                        batchEnrollmentMap[bId].count++;
+                    }
                 }
-                batchEnrollmentMap[bId].count++;
-            });
+            }
+
+            const uniqueUserCount = uniqueUsersSet.size;
 
             const topBatches = Object.entries(batchEnrollmentMap)
                 .map(([id, data]) => ({ id, ...data }))
