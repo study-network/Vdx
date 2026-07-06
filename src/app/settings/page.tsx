@@ -240,8 +240,13 @@ export default function SettingsPage() {
                                     <input type={showPass ? 'text' : 'password'} placeholder="New Password (min 8 chars)"
                                         value={newPass} onChange={e => setNewPass(e.target.value)}
                                         className="w-full px-4 py-2 pr-10 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#000AC3]/20 focus:border-[#000AC3]" />
-                                    <button onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
-                                        {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    <button
+                                        onClick={() => setShowPass(!showPass)}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 focus-visible:ring-2 focus-visible:ring-[#000AC3] focus-visible:outline-none rounded"
+                                        aria-label={showPass ? 'Hide password' : 'Show password'}
+                                        title={showPass ? 'Hide password' : 'Show password'}
+                                    >
+                                        {showPass ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                                     </button>
                                 </div>
                                 <input type="password" placeholder="Confirm New Password"
@@ -263,8 +268,13 @@ export default function SettingsPage() {
                                     <h3 className="text-sm font-bold text-slate-800">Two-Factor Auth</h3>
                                     <p className="text-xs text-slate-500 mt-0.5">Extra security with TOTP codes</p>
                                 </div>
-                                <button onClick={() => toggleConfig('twoFactor')}
-                                    className={`w-12 h-6 rounded-full relative cursor-pointer shadow-inner transition-colors ${isOn('twoFactor') ? 'bg-[#000AC3]' : 'bg-slate-200'}`}>
+                                <button
+                                    onClick={() => toggleConfig('twoFactor')}
+                                    role="switch"
+                                    aria-checked={isOn('twoFactor')}
+                                    aria-label="Toggle Two-Factor Authentication"
+                                    className={`w-12 h-6 rounded-full relative cursor-pointer shadow-inner transition-colors focus-visible:ring-2 focus-visible:ring-[#000AC3] focus-visible:outline-none focus-visible:ring-offset-1 ${isOn('twoFactor') ? 'bg-[#000AC3]' : 'bg-slate-200'}`}
+                                >
                                     <div className={`w-4 h-4 bg-white rounded-full absolute top-1 shadow-sm transition-all ${isOn('twoFactor') ? 'right-1' : 'left-1'}`}></div>
                                 </button>
                             </div>
@@ -325,8 +335,13 @@ export default function SettingsPage() {
                             <h3 className="text-sm font-bold text-slate-800 mb-2">Maintenance Mode</h3>
                             <div className="flex items-center justify-between">
                                 <p className="text-xs text-slate-500">Show under-maintenance page globally</p>
-                                <button onClick={() => toggleConfig('maintenanceMode')}
-                                    className={`w-12 h-6 rounded-full relative cursor-pointer shadow-inner transition-colors ${isOn('maintenanceMode') ? 'bg-[#000AC3]' : 'bg-slate-200'}`}>
+                                <button
+                                    onClick={() => toggleConfig('maintenanceMode')}
+                                    role="switch"
+                                    aria-checked={isOn('maintenanceMode')}
+                                    aria-label="Toggle Maintenance Mode"
+                                    className={`w-12 h-6 rounded-full relative cursor-pointer shadow-inner transition-colors focus-visible:ring-2 focus-visible:ring-[#000AC3] focus-visible:outline-none focus-visible:ring-offset-1 ${isOn('maintenanceMode') ? 'bg-[#000AC3]' : 'bg-slate-200'}`}
+                                >
                                     <div className={`w-4 h-4 bg-white rounded-full absolute top-1 shadow-sm transition-all ${isOn('maintenanceMode') ? 'right-1' : 'left-1'}`}></div>
                                 </button>
                             </div>
