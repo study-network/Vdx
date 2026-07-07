@@ -6,3 +6,7 @@
 **Vulnerability:** API key validation across various endpoints (`isApiKeyValid`, `pw-batches`, `sw-proxy`) was using standard string equality (`===` or `!==`). This is susceptible to timing attacks, where an attacker can deduce the API key character-by-character based on the time the comparison takes to return false.
 **Learning:** Standard string equality operators short-circuit on the first mismatched character. This small timing difference can be measured over a network to exploit secrets.
 **Prevention:** Always use a constant-time comparison algorithm, such as `crypto.timingSafeEqual` in Node.js, when comparing secrets like API keys or tokens. A reusable `secureCompare` function was added to `src/lib/api-auth.ts` to enforce this.
+## 2024-05-24 - Fail-open API Key Validation Bypass
+**Vulnerability:** API key validation logic used `expectedKey && !secureCompare(...)`, which resulted in a fail-open state if `API_SECRET_KEY` was missing from the environment variables.
+**Learning:** Checking for the presence of an environment variable alongside the validation check with logical AND bypasses the validation if the environment variable is not set.
+**Prevention:** Always use logical OR (`!expectedKey || !secureCompare(...)`) to enforce a fail-closed security posture, denying access if the key is unconfigured.

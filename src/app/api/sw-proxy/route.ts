@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 
     // Auth check
     const expectedKey = process.env.API_SECRET_KEY || '';
-    if (expectedKey && !secureCompare(apiKey, expectedKey)) {
+    if (!expectedKey || !secureCompare(apiKey, expectedKey)) {
         return new Response('Unauthorized', { status: 401 });
     }
 
