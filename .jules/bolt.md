@@ -1,0 +1,3 @@
+## 2026-07-07 - Supabase Query Optimization
+**Learning:** When querying the exact same Supabase table for different data aggregations within a single API route, do not run multiple parallel queries using Promise.all. Always combine them into a single select query, combining row data and total count using `.select('...', { count: 'exact' })` without `head: true`, and perform the aggregations in Node.js using a single-pass loop to reduce redundant database load and memory allocation.
+**Action:** Use a single Supabase query to fetch both rows and exact counts, then compute unique users, batch enrollments, recent enrollments etc. in-memory.
