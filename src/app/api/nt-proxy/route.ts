@@ -46,7 +46,7 @@ export async function GET(request: Request) {
 
     // Auth check
     const expectedKey = process.env.API_SECRET_KEY || '';
-    if (expectedKey && !secureCompare(apiKey, expectedKey)) {
+    if (!expectedKey || !secureCompare(apiKey, expectedKey)) {
         return new Response('Unauthorized', { status: 401 });
     }
 
@@ -113,9 +113,9 @@ export async function GET(request: Request) {
             },
         });
 
-    } catch (err: any) {
-        console.error('[nt-proxy] Fetch error:', err.message, 'url:', targetUrl);
-        return new Response(err.message, { status: 502 });
+    } catch (err: unknown) {
+        console.error('[nt-proxy] Fetch error:', err instanceof Error ? err.message : "Unknown error", 'url:', targetUrl);
+        return new Response(err instanceof Error ? err.message : "Unknown error", { status: 502 });
     }
 }
 
