@@ -1,0 +1,3 @@
+## 2024-07-08 - Avoid redundant Promise.all queries on the same table
+**Learning:** Querying the same Supabase table multiple times for different data aggregations (e.g., getting unique users, batch enrollments, and exact counts separately) causes redundant database load and memory allocation, slowing down the API response.
+**Action:** Always combine them into a single query (e.g., `.select('...', { count: 'exact' })`) and aggregate the specific datasets in Node.js using a single-pass loop.
